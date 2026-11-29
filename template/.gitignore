@@ -6,6 +6,7 @@
 .phpunit.result.cache
 /.phpstan.cache
 /.phpunit.cache
+/.cache
 /.idea
 /.vscode
 /.claude/worktrees

@@ -6,6 +6,10 @@ SCRIPT = os.path.join(REPO, "scripts", "new-repo.py")
 TEMPLATE = os.path.join(REPO, "template")
 EM_DASH = chr(0x2014)
 TOKEN_RE = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
+SYNC_SOURCE_URL = "https://github.com/codysseydev/codyssey-skills"
+SYNC_CACHE_PATH = ".cache/codyssey-skills"
+# The shipped manifest names its Kanon sources by path; the owner accepted that one Laravel mention.
+MANIFEST_SOURCE_DIR = "kanon/laravel-kanon/references/"
 
 spec = importlib.util.spec_from_file_location("new_repo", SCRIPT)
 new_repo = importlib.util.module_from_spec(spec)
@@ -127,11 +131,23 @@ class NewRepoTest(unittest.TestCase):
         for path in all_paths(self.repo):
             self.assertIsNone(pattern.search(os.path.relpath(path, self.repo)), path)
         for path, text in file_texts(self.repo):
+            rel = os.path.relpath(path, self.repo)
             if path.endswith("composer.lock"):
                 continue
+            if rel == os.path.join("scripts", "sync-rules.py"):
+                # Narrow exemption: the public Kanon source URL and its cache path, nothing else.
+                text = text.replace(SYNC_SOURCE_URL, "").replace(SYNC_CACHE_PATH, "")
             self.assertIsNone(pattern.search(text), path)
         for private in (".env", "auth.json", "patches.lock.json"):
             self.assertFalse(os.path.exists(os.path.join(self.repo, private)), private)
+
+    def test_8b_sync_script_is_the_only_codyssey_mention(self):
+        # The shipped script names the public Kanon source repo by URL and cache path. Nothing else.
+        self.build()
+        text = read(os.path.join(self.repo, "scripts", "sync-rules.py"))
+        self.assertIn(SYNC_SOURCE_URL, text)
+        stripped = text.replace(SYNC_SOURCE_URL, "").replace(SYNC_CACHE_PATH, "")
+        self.assertNotRegex(stripped, re.compile(r"codyssey", re.I))
 
     def test_9_no_em_dash(self):
         self.build()
@@ -205,6 +221,9 @@ class NewRepoTest(unittest.TestCase):
             rel = os.path.relpath(path, self.repo)
             if any(rel == k or rel.startswith(k + os.sep) for k in skip):
                 continue
+            if rel == os.path.join("scripts", "rules-manifest.json"):
+                # Narrow exemption: the Kanon source path names, any other Laravel mention still fails.
+                text = text.replace(MANIFEST_SOURCE_DIR, "")
             self.assertIsNone(pattern.search(text), rel)
 
     def test_18_module_services_and_routes_are_imported_from_modules_php(self):
@@ -216,6 +235,74 @@ class NewRepoTest(unittest.TestCase):
 
     def test_15_template_gitignore_ignores_worktrees(self):
         self.assertIn("/.claude/worktrees", read(os.path.join(TEMPLATE, ".gitignore")))
+
+    def fake_skills(self):
+        """Build a skills dir from the product's own rule copies: frontmatter stripped, body at the manifest source."""
+        manifest = json.loads(read(os.path.join(self.repo, "scripts", "rules-manifest.json")))["rules"]
+        fake = os.path.join(self.tmp.name, "fake-skills")
+        for rule in manifest:
+            text = read(os.path.join(self.repo, ".ai", "rules", rule["file"]))
+            m = re.match(r"---\npaths:\n(?:  - \"[^\n]*\"\n)+---\n\n", text)
+            self.assertIsNotNone(m, rule["file"])
+            dest = os.path.join(fake, rule["source"])
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "w", encoding="utf-8", newline="") as f:
+                f.write(text[m.end():])
+        return fake
+
+    def run_sync(self, fake, *flags):
+        return subprocess.run([sys.executable, os.path.join("scripts", "sync-rules.py"), *flags, "--skills", fake],
+                              cwd=self.repo, capture_output=True, text=True)
+
+    def test_19_product_ships_sync_script_and_manifest(self):
+        self.build()
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, "scripts", "sync-rules.py")))
+        manifest = read(os.path.join(self.repo, "scripts", "rules-manifest.json"))
+        self.assertNotIn("{{", manifest)
+        self.assertEqual("Sample" + "Product", json.loads(manifest)["rules"][0]["paths"][0].split("/")[0])
+
+    def test_20_shipped_sync_script_checks_clean_in_a_product(self):
+        self.build()
+        run = self.run_sync(self.fake_skills(), "--check")
+        self.assertEqual(0, run.returncode, run.stdout + run.stderr)
+
+    def test_21_local_rule_survives_sync_in_a_product(self):
+        self.build()
+        fake = self.fake_skills()
+        rules = os.path.join(self.repo, ".ai", "rules")
+        local = os.path.join(rules, "local-foo.md")
+        with open(local, "w", encoding="utf-8", newline="") as f:
+            f.write("# Local\n\nProduct decision.\n")
+        before = read(local)
+        with open(os.path.join(rules, "php-core.md"), "a", encoding="utf-8") as f:
+            f.write("edited\n")
+        self.assertEqual(1, self.run_sync(fake, "--check").returncode)
+        run = self.run_sync(fake)
+        self.assertEqual(0, run.returncode, run.stdout + run.stderr)
+        self.assertEqual(before, read(local))
+        self.assertNotIn("edited", read(os.path.join(rules, "php-core.md")))
+        run = self.run_sync(fake, "--check")
+        self.assertEqual(0, run.returncode, run.stdout + run.stderr)
+
+    def test_22_cache_dirs_never_reach_a_product(self):
+        # Uses a temp copy of the template tree, so the real template is never touched.
+        src = os.path.join(self.tmp.name, "tpl")
+        os.makedirs(os.path.join(src, ".cache", "codyssey-skills"))
+        os.makedirs(os.path.join(src, "sub", ".cache"))
+        for rel in ("keep.txt", os.path.join(".cache", "codyssey-skills", "x.md"), os.path.join("sub", ".cache", "y.md")):
+            with open(os.path.join(src, rel), "w", encoding="utf-8") as f:
+                f.write("x\n")
+        dest = os.path.join(self.tmp.name, "out")
+        new_repo.copy_tree(src, dest, {})
+        self.assertEqual(["keep.txt", "sub"], sorted(os.listdir(dest)))
+        self.assertEqual([], os.listdir(os.path.join(dest, "sub")))
+        os.makedirs(os.path.join(dest, ".cache"))
+        with open(os.path.join(dest, ".cache", "t.md"), "w", encoding="utf-8") as f:
+            f.write("{{PRODUCT_NAME}}\n")
+        self.assertEqual([], new_repo.leftover_tokens(dest))
+
+    def test_23_template_gitignore_ignores_cache(self):
+        self.assertIn("/.cache", read(os.path.join(TEMPLATE, ".gitignore")).splitlines())
 
 
 if __name__ == "__main__":

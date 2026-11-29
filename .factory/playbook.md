@@ -8,7 +8,7 @@ The gates are the checks in `.factory/recipe.yml`: `unit` (`tests.test_new_repo`
 
 ## Review
 
-Review the diff of `template/`, `module-template/`, `scripts/new-repo.py` and `tests/`. The generated repository must stay green on its own five gates, so a change to `template/` is confirmed by the `gates` check, which builds three repositories and runs each one's recipe. The files in `template/.ai/rules/` (except `index.md`) are copies of the Kanon references in codysseydev/codyssey-skills and are never edited by hand: the `drift` check fails when a copy differs. A rule change goes upstream and comes back through `python3 scripts/sync-rules.py`.
+Review the diff of `template/`, `module-template/`, `scripts/new-repo.py` and `tests/`. The generated repository must stay green on its own five gates, so a change to `template/` is confirmed by the `gates` check, which builds three repositories and runs each one's recipe. The files in `template/.ai/rules/` (except `index.md`) are copies of the Kanon references in codysseydev/codyssey-skills and are never edited by hand: the `drift` check fails when a copy differs. A rule change goes upstream and comes back through `python3 template/scripts/sync-rules.py`; every generated product carries its own copy at `scripts/sync-rules.py`.
 
 ## Scaffolding
 
