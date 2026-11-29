@@ -82,6 +82,8 @@ There is one script. It finds its repository root as its own `scripts/..`, so it
 
 Without `--skills <dir>` or `KANON_SKILLS_DIR`, the script keeps a shallow clone in `.cache/codyssey-skills` (gitignored; `new-repo.py` never copies a `.cache` folder into a product) and resets it to `origin/main` on each run. `tests/test_rules_drift.py` runs `--check`, so the unit tests fail when a copy falls behind and need network access. Adding a rule means adding a manifest entry, running the sync and adding a row to `template/.ai/rules/index.md`.
 
+Each upstream reference starts with a generated-header comment that names the Kanon source repository. `test_8_no_private_leftovers` strips only that line from the `.ai/rules/` copies before it searches for private names.
+
 A product records its own rule decisions in `.ai/rules/local-*.md`. The check does not report those files as stray and the sync never modifies or deletes them. An edited synced copy shows as drift.
 
 ## Factory recipe for this repository

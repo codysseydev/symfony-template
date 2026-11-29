@@ -10,6 +10,7 @@ SYNC_SOURCE_URL = "https://github.com/codysseydev/codyssey-skills"
 SYNC_CACHE_PATH = ".cache/codyssey-skills"
 # The shipped manifest names its Kanon sources by path; the owner accepted that one Laravel mention.
 MANIFEST_SOURCE_DIR = "kanon/laravel-kanon/references/"
+KANON_HEADER_RE = re.compile(r'<!-- Generated from kanon/catalog/[a-z0-9-]+\.json in codysseydev/codyssey-skills by "node kanon/scripts/catalog\.mjs generate"\. Do not edit by hand\. -->')
 
 spec = importlib.util.spec_from_file_location("new_repo", SCRIPT)
 new_repo = importlib.util.module_from_spec(spec)
@@ -137,6 +138,9 @@ class NewRepoTest(unittest.TestCase):
             if rel == os.path.join("scripts", "sync-rules.py"):
                 # Narrow exemption: the public Kanon source URL and its cache path, nothing else.
                 text = text.replace(SYNC_SOURCE_URL, "").replace(SYNC_CACHE_PATH, "")
+            if os.path.dirname(rel) == os.path.join(".ai", "rules"):
+                # Narrow exemption: the generated-header line the Kanon source writes into every reference; any other mention still fails.
+                text = KANON_HEADER_RE.sub("", text)
             self.assertIsNone(pattern.search(text), path)
         for private in (".env", "auth.json", "patches.lock.json"):
             self.assertFalse(os.path.exists(os.path.join(self.repo, private)), private)
@@ -303,6 +307,14 @@ class NewRepoTest(unittest.TestCase):
 
     def test_23_template_gitignore_ignores_cache(self):
         self.assertIn("/.cache", read(os.path.join(TEMPLATE, ".gitignore")).splitlines())
+
+    def test_24_kanon_header_is_the_only_codyssey_mention_in_rules(self):
+        self.build()
+        manifest = json.loads(read(os.path.join(self.repo, "scripts", "rules-manifest.json")))["rules"]
+        for rule in manifest:
+            text = read(os.path.join(self.repo, ".ai", "rules", rule["file"]))
+            self.assertEqual(1, len(KANON_HEADER_RE.findall(text)), rule["file"])
+            self.assertNotRegex(KANON_HEADER_RE.sub("", text), re.compile(r"codyssey", re.I), rule["file"])
 
 
 if __name__ == "__main__":
