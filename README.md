@@ -47,6 +47,7 @@ Folder and file names may carry tokens. `module-template/` is the stub for one `
 - Architecture rules: module isolation, framework isolation, class shape (controllers, handlers, commands, queries, events), console command naming (`#[AsCommand]` classes end in `ConsoleCommand`), exceptions (every product `*Exception` carries `#[WithHttpStatus]` or implements `HttpExceptionInterface`) and no container injection in product code.
 - Dev stack: `docker-compose.yml` plus `docker-compose.dev.yml` (Traefik, PHP, MySQL 8.4, Redis, Mailpit, a `messenger:consume async` worker, a scheduler), started with `spin up`.
 - GitHub Actions for the five gates, under `template/.github/workflows/`.
+- `scripts/sync-rules.py` and `scripts/rules-manifest.json`: the product's own copy of the rule sync, run as `python3 scripts/sync-rules.py [--check]`.
 
 ## Test the template
 
@@ -70,14 +71,20 @@ SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
 
 ## Rule copies
 
-The files in `template/.ai/rules/` (except `index.md`) are copies of the Kanon references in [codysseydev/codyssey-skills](https://github.com/codysseydev/codyssey-skills) under `kanon/`. Each copy is a `paths:` header plus the source body. `scripts/rules-manifest.json` lists every copy with its source path and globs.
+The files in `template/.ai/rules/` (except `index.md`) are copies of the Kanon references in [codysseydev/codyssey-skills](https://github.com/codysseydev/codyssey-skills) under `kanon/`. Each copy is a `paths:` header plus the source body. `template/scripts/rules-manifest.json` lists every copy with its source path and globs. The manifest keeps the `{{PRODUCT_NAMESPACE}}` token in its globs; `new-repo.py` fills it per product, the same way it fills the rule copies.
 
 ```
-python3 scripts/sync-rules.py          # rewrite the copies from codyssey-skills main
-python3 scripts/sync-rules.py --check  # write nothing, exit 1 and list every copy that drifted
+python3 template/scripts/sync-rules.py          # at the template root: rewrite the copies from codyssey-skills main
+python3 template/scripts/sync-rules.py --check  # write nothing, exit 1 and list every copy that drifted
 ```
 
-Without `--skills <dir>` or `KANON_SKILLS_DIR`, the script keeps a shallow clone in `.cache/codyssey-skills` (gitignored). `tests/test_rules_drift.py` runs `--check`, so the unit tests fail when a copy falls behind and need network access. Adding a rule means adding a manifest entry, running the sync and adding a row to `template/.ai/rules/index.md`.
+There is one script. It finds its repository root as its own `scripts/..`, so it works on `template/` here and on the product root in a generated repository. Every product carries `scripts/sync-rules.py` and `scripts/rules-manifest.json` and runs `python3 scripts/sync-rules.py [--check]` from its root to pick up later Kanon changes.
+
+Without `--skills <dir>` or `KANON_SKILLS_DIR`, the script keeps a shallow clone in `.cache/codyssey-skills` (gitignored; `new-repo.py` never copies a `.cache` folder into a product) and resets it to `origin/main` on each run. `tests/test_rules_drift.py` runs `--check`, so the unit tests fail when a copy falls behind and need network access. Adding a rule means adding a manifest entry, running the sync and adding a row to `template/.ai/rules/index.md`.
+
+Each upstream reference starts with a generated-header comment that names the Kanon source repository. `test_8_no_private_leftovers` strips only that line from the `.ai/rules/` copies before it searches for private names.
+
+A product records its own rule decisions in `.ai/rules/local-*.md`. The check does not report those files as stray and the sync never modifies or deletes them. An edited synced copy shows as drift.
 
 ## Factory recipe for this repository
 
