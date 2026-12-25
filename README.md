@@ -2,6 +2,12 @@
 
 Template repository for the software factory. `scripts/new-repo.py` copies `template/` into a new product repository: PHP 8.5, Symfony 8.1, modules as root namespaces (no `src/` folder), two sample slices, and five gates that run in Docker.
 
+## Prerequisites
+
+- Node 20 or newer on the machine that runs `/preflight`. The Kanon audit step runs `kanon-pr-audit/scripts/findings.mjs` on the host, not in Docker.
+- python3 for `scripts/sync-rules.py`. The skills hold no Python.
+- A skill with the same name in `~/.claude/skills/` wins over the project copy in `.claude/skills/`. A developer with an older personal copy of `kanon-pr-audit` or `symfony-kanon` runs that one, so remove or update it.
+
 ## Make a repository
 
 ```
@@ -50,6 +56,8 @@ Folder and file names may carry tokens. `module-template/` is the stub for one `
 - Dev stack: `docker-compose.yml` plus `docker-compose.dev.yml` (Traefik, PHP, MySQL 8.4, Redis, Mailpit, a `messenger:consume async` worker, a scheduler), started with `spin up`.
 - GitHub Actions for the five gates, under `template/.github/workflows/`.
 - `scripts/sync-rules.py` and `scripts/rules-manifest.json`: the product's own copy of the rule sync, run as `python3 scripts/sync-rules.py [--check | --update]`.
+- Kanon skills in `.claude/skills/`: `symfony-kanon`, `kanon-pr-audit`, `core-kanon` and `php-kanon`, synced from the same pin as the rules. `/preflight` runs `/kanon-pr-audit` after the gates.
+- `.ai/kanon.yml`: `mode: canon-first`, read by `kanon-pr-audit`.
 
 ## Test the template
 
@@ -94,6 +102,14 @@ A plain run and `--update` read git objects from the checkout named by `--skills
 4. Commit the manifest and the copies together and open a pull request.
 
 If a source file is missing at the new commit, `--update` reports it, changes nothing and exits 1.
+
+### Skill folders
+
+The same script and pin also write the Kanon skill folders into `.claude/skills/`. `skills.stack` in the manifest names a stack in `playbooks/scripts/stack-sets.json` of the source repository. The script reads that file at the pinned commit and copies the folders of the stack, `symfony` here: the folders of the stack it extends, then its skills, then its siblings, from `kanon/<name>/` to `.claude/skills/<name>/`, byte for byte. Test files (`*.test.mjs`) and `tests/` and `fixtures/` folders are left out. Today that is `symfony-kanon`, `kanon-pr-audit`, `core-kanon` and `php-kanon`.
+
+`skills.files` in the manifest lists each copied file with its sha256. Only `--update` writes it. It is a lock that lets the offline `--check` name a drifted file, not a list of skill names to keep by hand. `--check` also reports a file inside one of those four folders that the manifest does not list. Other folders in `.claude/skills/` (the product's own skills and the template's) are never read, reported or touched.
+
+`--update` removes a file that left the set when its bytes still match the old lock, and reports one that was edited and leaves it. An unlisted file is never deleted. A manifest without `skills` syncs rules only. An unknown stack, a missing `stack-sets.json` or a skill folder with no files left is reported and `--update` writes nothing.
 
 Adding a rule copy means adding a manifest entry (`file`, `source`, `paths`), running `--update --ref <the pinned sha>` and adding a row to `template/.ai/rules/index.md`.
 

@@ -24,7 +24,9 @@ Every coding standard is a path-scoped rule file in `.ai/rules/`, loaded automat
 | `/domain-design` | Strategic design before scaffolding: bounded context, aggregates, integration pattern, event-model slices, glossary delta |
 | `/new-module`, `/new-slice` | Scaffold a bounded context or one feature slice |
 | `/exceptions` | Add a domain exception with its HTTP status |
-| `/preflight` | Run the gates from `.factory/recipe.yml` in order and stop at the first failure |
+| `/preflight` | Run the gates from `.factory/recipe.yml` in order and stop at the first failure, then audit the branch diff with `/kanon-pr-audit` (needs Node 20+ on the host) |
+| `/symfony-kanon` | Load the Kanon rulebook before writing or editing PHP |
+| `/kanon-pr-audit` | Audit the branch diff against the Kanon rules, by rule ID; the mode is in `.ai/kanon.yml` |
 | `/openspec-explore`, `/openspec-propose`, `/openspec-apply-change`, `/openspec-sync-specs`, `/openspec-archive-change` | The OpenSpec change workflow |
 
 ## Workflow
@@ -33,7 +35,7 @@ Run `/domain-design` before `/new-module` or `/new-slice` when a change adds a c
 
 Never run `bin/console make:*` (MakerBundle is not installed). Scaffold with `/new-slice` and `/new-module`, which produce the layout the rules and architecture tests expect.
 
-The gates are the checks listed in `.factory/recipe.yml`, and they run in Docker. Run `/preflight` before pushing or opening a PR. Do not copy the commands into other files; the recipe is the single source.
+The gates are the checks listed in `.factory/recipe.yml`, and they run in Docker. Run `/preflight` before pushing or opening a PR; once the gates pass it runs the Kanon audit. Do not copy the commands into other files; the recipe is the single source.
 
 The coding style comes from PHP CS Fixer (`@Symfony`, then `@PER-CS3x0`, imports sorted alphabetically). Run `composer cs` to see what it would change and `vendor/bin/php-cs-fixer fix` to apply it.
 
