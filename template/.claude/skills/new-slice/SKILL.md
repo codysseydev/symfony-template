@@ -45,9 +45,11 @@ before writing (`.ai/rules/index.md` lists them).
   <Action>Controller.php       final readonly, single-action __invoke()
   <Action>Request.php          final readonly input DTO with validation attributes
   <Action>Resource.php         final readonly, maps the result to an array
-  <Action>Event.php            past tense, for example OrderPlaced
+  <Fact>Event.php              final readonly, past tense, for example OrderPlacedEvent
+  <Fact><Job>Listener.php      final readonly, one job, for example OrderPlacedMailListener
   Tests/
     <Action>Test.php
+    <Entity>Factory.php        Foundry factory, one per entity
 ```
 
 For a read operation, replace Command and CommandHandler with Query and
@@ -60,10 +62,14 @@ command, for example when a console command, a schedule or another handler
 dispatches it.
 
 - Create: Command, CommandHandler, an Event when state changes, an exception only
-  when the caller must tell a failure apart, and a handler test.
-- Test: `Tests/<Action>CommandHandlerTest.php` calls the handler and asserts the
-  state change and the event. There is no controller test because there is no
-  endpoint.
+  when the caller must tell a failure apart, and a handler test. Put
+  `#[Assert\...]` constraints on the command: no request validates it, so the
+  `validation` middleware on `command.bus` does.
+- Test: `Tests/<Action>CommandHandlerTest.php` dispatches the command through
+  `CommandBus` and asserts the state change and the event. Calling the handler
+  directly writes nothing, because the bus flushes and commits. There is no
+  controller test because there is no endpoint.
+- Sample: `{{PRODUCT_NAMESPACE}}/Health/RecordHeartbeat/`.
 - A console command is a separate class named `<Action>ConsoleCommand` with
   `#[AsCommand]` and an `__invoke()` method. It dispatches the command through
   `CommandBus`.
@@ -90,8 +96,18 @@ autowired, autoconfigured service, and `<module>-routes.php` imports the
 - A handler declares its bus: `#[AsMessageHandler(bus: 'command.bus')]` for a
   command, `#[AsMessageHandler(bus: 'query.bus')]` for a query. It has one handler
   per message and an `__invoke()` method.
-- A controller depends on `Framework\Bus\CommandBus` or `Framework\Bus\QueryBus`,
-  never on `MessageBusInterface` or the container.
+- A command handler dispatches its event through `Framework\Bus\EventBus`, after the
+  state change. The bus holds the event until the transaction has committed.
+- A listener declares `#[AsMessageHandler(bus: 'event.bus')]` and does one job. An
+  event may have any number of listeners, or none. A listener that changes state
+  dispatches a command through `CommandBus`; `event.bus` opens no transaction.
+- Product classes depend on `Framework\Bus\CommandBus`, `Framework\Bus\QueryBus` or
+  `Framework\Bus\EventBus`, never on `MessageBusInterface` or the container.
+- An entity gets a repository interface and a `Doctrine<Entity>Repository` whose
+  `add()` only calls `persist()`. Exception: when the entity has a unique index
+  on a business value such as an email, `add()` also flushes and turns the
+  duplicate-key violation into a domain exception (SYM-083, PHP-059). The
+  interface is autowired to its one implementation.
 - `QueryBus::ask()` is typed by `tools/phpstan/QueryBusReturnTypeExtension.php`: it
   resolves `<Query>Handler::__invoke()`, so name the handler after the query.
 
@@ -132,6 +148,14 @@ and carry ids and scalars only. Use `declare(strict_types=1)` in every file.
 1. Write tests following the rules: happy path, failure paths, edge cases, and a
    request-level assertion for every rendered HTTP status. Functional tests extend
    `WebTestCase`.
-2. If the slice adds a Doctrine entity, put it in the slice folder with
-   `#[ORM\Entity]` and add a migration to the module's `Migrations/` folder.
-3. Run `/preflight`.
+2. Put `#[ResetDatabase]` (`Zenstruck\Foundry\Attribute\ResetDatabase`) on every
+   test class that touches the database. Create rows with the entity's Foundry
+   factory. Clear the entity manager before you read a row back.
+3. If the handler dispatches an event, use `InteractsWithMessenger` and assert the
+   event's class and properties:
+   `$this->bus('event.bus')->dispatched()->messages(OrderPlacedEvent::class)`.
+4. If the slice adds a Doctrine entity, put it in the slice folder with
+   `#[ORM\Entity]` and add a migration with a `down()` to the module's
+   `Migrations/` folder. The test database is built from the migrations, so a
+   missing one fails the tests.
+5. Run `/preflight`.

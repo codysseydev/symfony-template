@@ -6,7 +6,9 @@ namespace {{PRODUCT_NAMESPACE}}\Health\GetStatus\Tests;
 
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Zenstruck\Foundry\Attribute\ResetDatabase;
 
+#[ResetDatabase]
 final class GetStatusTest extends WebTestCase
 {
     #[Test]

@@ -18,7 +18,6 @@ return static function (ContainerConfigurator $container) use ($product): void {
             'is_bundle' => false,
             'dir' => dirname(__DIR__, 2) . '/' . $product['namespace'] . '/' . $module,
             'prefix' => $product['namespace'] . '\\' . $module,
-            'alias' => $module,
         ];
     }
 
@@ -27,10 +26,17 @@ return static function (ContainerConfigurator $container) use ($product): void {
             'url' => '%env(resolve:DATABASE_URL)%',
         ],
         'orm' => [
-            'enable_native_lazy_objects' => true,
             'naming_strategy' => 'doctrine.orm.naming_strategy.underscore_number_aware',
             'auto_mapping' => false,
             'mappings' => $mappings,
         ],
     ]);
+
+    if ('test' === $container->env()) {
+        // #[ResetDatabase] drops and recreates the database it connects to. The
+        // suffix keeps that away from the database DATABASE_URL names.
+        $container->extension('doctrine', [
+            'dbal' => ['dbname_suffix' => '_test'],
+        ]);
+    }
 };

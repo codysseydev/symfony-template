@@ -1,6 +1,6 @@
 # Symfony template
 
-Template repository for the software factory. `scripts/new-repo.py` copies `template/` into a new product repository: PHP 8.5, Symfony 8.1, modules as root namespaces (no `src/` folder), one sample slice, and five gates that run in Docker.
+Template repository for the software factory. `scripts/new-repo.py` copies `template/` into a new product repository: PHP 8.5, Symfony 8.1, modules as root namespaces (no `src/` folder), two sample slices, and five gates that run in Docker.
 
 ## Make a repository
 
@@ -40,14 +40,16 @@ Folder and file names may carry tokens. `module-template/` is the stub for one `
 
 - `modules.php`: the one list of modules. The service config, the route config, the Doctrine mapping and migrations config, PHPArkitect, PHPStan, Rector and PHP CS Fixer read it. PHPUnit scans the namespace folder, and `ModuleListTest` fails when the folder and the list disagree, when a module lacks its files, or when the kernel does not load them.
 - A module is a folder with `<module>-services.php`, `<module>-routes.php`, `Migrations/` and its slices. Entities live in the slice that owns them.
-- `Health/GetStatus`: the sample slice. A query, its handler on `query.bus`, a controller that asks `Framework\Bus\QueryBus`, a resource and a functional test that needs MySQL.
-- `Framework/`: the kernel, `CommandBus` (over `command.bus`, with the `doctrine_transaction` middleware), `QueryBus` (over `query.bus`), an empty schedule, and a compiler pass that keeps `Tests/` folders out of the Doctrine mapping scan, so a production install without dev packages loads.
+- `Health/GetStatus`: the sample read slice. A query, its handler on `query.bus`, a controller that asks `Framework\Bus\QueryBus`, a resource and a functional test that needs MySQL.
+- `Health/RecordHeartbeat`: the sample write slice, with no route. A command and its handler, an entity and its repository, `HeartbeatRecordedEvent`, a listener on `event.bus`, a migration, a Foundry factory and tests that prove the listener runs after the commit.
+- `Framework/`: the kernel, `CommandBus` (over `command.bus`, with the `validation` then `doctrine_transaction` middleware), `QueryBus` (over `query.bus`), `EventBus` (over `event.bus`, which allows an event with no listener and always adds `DispatchAfterCurrentBusStamp`, so listeners run after the command commits), an empty schedule, and a compiler pass that keeps `Tests/` folders out of the Doctrine mapping scan, so a production install without dev packages loads.
+- Packages for the rules that need them: security-bundle, validator, serializer and http-client, and for tests Foundry (database tests carry `#[ResetDatabase]`) and messenger-test. `symfony/webhook`, `symfony/mailer` and `symfony/rate-limiter` stay out until a product needs them.
 - `.factory/recipe.yml`: setup, checks and teardown. Checks run in Docker with a dedicated Compose file and project name, publish no host ports and do not touch a running dev stack.
 - Gates: `php-cs-fixer fix --dry-run` (`@Symfony`, then `@PER-CS3x0`, imports sorted alphabetically), `phparkitect check`, `phpstan` at level max with phpstan-symfony and phpstan-doctrine, `rector --dry-run`, `phpunit` (suites Modules, Framework, Architecture). `composer gates` runs all five.
 - Architecture rules: module isolation, framework isolation, class shape (controllers, handlers, commands, queries, events), console command naming (`#[AsCommand]` classes end in `ConsoleCommand`), exceptions (every product `*Exception` carries `#[WithHttpStatus]` or implements `HttpExceptionInterface`) and no container injection in product code.
 - Dev stack: `docker-compose.yml` plus `docker-compose.dev.yml` (Traefik, PHP, MySQL 8.4, Redis, Mailpit, a `messenger:consume async` worker, a scheduler), started with `spin up`.
 - GitHub Actions for the five gates, under `template/.github/workflows/`.
-- `scripts/sync-rules.py` and `scripts/rules-manifest.json`: the product's own copy of the rule sync, run as `python3 scripts/sync-rules.py [--check]`.
+- `scripts/sync-rules.py` and `scripts/rules-manifest.json`: the product's own copy of the rule sync, run as `python3 scripts/sync-rules.py [--check | --update]`.
 
 ## Test the template
 
@@ -71,18 +73,31 @@ SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
 
 ## Rule copies
 
-The files in `template/.ai/rules/` (except `index.md`) are copies of the Kanon references in [codysseydev/codyssey-skills](https://github.com/codysseydev/codyssey-skills) under `kanon/`. Each copy is a `paths:` header plus the source body. `template/scripts/rules-manifest.json` lists every copy with its source path and globs. The manifest keeps the `{{PRODUCT_NAMESPACE}}` token in its globs; `new-repo.py` fills it per product, the same way it fills the rule copies.
+The files in `template/.ai/rules/` (except `index.md`) are copies of the Kanon references in [codysseydev/codyssey-skills](https://github.com/codysseydev/codyssey-skills) under `kanon/`, taken at one pinned commit. Each copy is a `paths:` header plus the source bytes. `template/scripts/rules-manifest.json` holds the pin in its `source.commit` key and lists every copy with its source path, globs and the sha256 of the source. The manifest keeps the `{{PRODUCT_NAMESPACE}}` token in its globs; `new-repo.py` fills it per product, the same way it fills the rule copies.
 
 ```
-python3 template/scripts/sync-rules.py          # at the template root: rewrite the copies from codyssey-skills main
-python3 template/scripts/sync-rules.py --check  # write nothing, exit 1 and list every copy that drifted
+python3 template/scripts/sync-rules.py --check  # offline: exit 1 and list every copy that differs from the manifest
+python3 template/scripts/sync-rules.py          # restore the copies from the pinned commit
 ```
 
-There is one script. It finds its repository root as its own `scripts/..`, so it works on `template/` here and on the product root in a generated repository. Every product carries `scripts/sync-rules.py` and `scripts/rules-manifest.json` and runs `python3 scripts/sync-rules.py [--check]` from its root to pick up later Kanon changes.
+There is one script. It finds its repository root as its own `scripts/..`, so it works on `template/` here and on the product root in a generated repository. Every product carries the same script and pin as `scripts/sync-rules.py` and `scripts/rules-manifest.json`. It checks and restores its copies with the two commands above, run from its root without the `template/` prefix, and picks up later Kanon changes by moving its own pin with `--update`.
 
-Without `--skills <dir>` or `KANON_SKILLS_DIR`, the script keeps a shallow clone in `.cache/codyssey-skills` (gitignored; `new-repo.py` never copies a `.cache` folder into a product) and resets it to `origin/main` on each run. `tests/test_rules_drift.py` runs `--check`, so the unit tests fail when a copy falls behind and need network access. Adding a rule means adding a manifest entry, running the sync and adding a row to `template/.ai/rules/index.md`.
+A plain run and `--update` read git objects from the checkout named by `--skills <dir>` or `KANON_SKILLS_DIR`. Without one, the script shallow-fetches the commit into `.cache/codyssey-skills` (gitignored; `new-repo.py` never copies a `.cache` folder into a product). `--check` needs neither network nor git. Given a checkout, it also compares every copy with its source at the pinned commit.
 
-Each upstream reference starts with a generated-header comment that names the Kanon source repository. `test_8_no_private_leftovers` strips only that line from the `.ai/rules/` copies before it searches for private names.
+`tests/test_rules_drift.py` runs `--check`, so the unit tests fail when a copy differs from the manifest. They need no network. They do not tell you that the pin is behind codyssey-skills main.
+
+### Move the pin
+
+1. Pick a codyssey-skills commit where `node kanon/kanon-compile/scripts/compile.mjs prove` passes, run in a checkout of that repository. Pin no other commit.
+2. Run `python3 template/scripts/sync-rules.py --update --ref <sha>` with the full sha. Without `--ref` it takes the newest main, or the `HEAD` of the `--skills` checkout.
+3. Review the rule diff.
+4. Commit the manifest and the copies together and open a pull request.
+
+If a source file is missing at the new commit, `--update` reports it, changes nothing and exits 1.
+
+Adding a rule copy means adding a manifest entry (`file`, `source`, `paths`), running `--update --ref <the pinned sha>` and adding a row to `template/.ai/rules/index.md`.
+
+Each upstream reference starts with a generated-header comment that names the Kanon source repository. `test_8_no_private_leftovers` strips that line from the `.ai/rules/` copies before it searches for private names. It also allows the source URL and cache path in `sync-rules.py` and the `repository` value in the manifest.
 
 A product records its own rule decisions in `.ai/rules/local-*.md`. The check does not report those files as stray and the sync never modifies or deletes them. An edited synced copy shows as drift.
 
