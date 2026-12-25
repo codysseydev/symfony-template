@@ -1,5 +1,5 @@
 """Dry run: build sample repositories from the template and inspect them. No Docker needed."""
-import importlib.util, json, os, re, subprocess, sys, tempfile, unittest
+import importlib.util, json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SCRIPT = os.path.join(REPO, "scripts", "new-repo.py")
@@ -44,6 +44,13 @@ def file_texts(root):
 def read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
+
+
+def skill_paths(repo):
+    """Repo-relative paths of the Kanon skill files the product manifest lists."""
+    with open(os.path.join(repo, "scripts", "rules-manifest.json"), encoding="utf-8") as f:
+        files = json.load(f).get("skills", {}).get("files", {})
+    return {os.path.join(".claude", "skills", *p.split("/")) for p in files}
 
 
 class NewRepoTest(unittest.TestCase):
@@ -131,9 +138,11 @@ class NewRepoTest(unittest.TestCase):
         pattern = re.compile(r"codyssey|statamic|lemon|zernio|cloudflare", re.I)
         for path in all_paths(self.repo):
             self.assertIsNone(pattern.search(os.path.relpath(path, self.repo)), path)
+        synced = skill_paths(self.repo)
         for path, text in file_texts(self.repo):
             rel = os.path.relpath(path, self.repo)
-            if path.endswith("composer.lock"):
+            if path.endswith("composer.lock") or rel in synced:
+                # Narrow exemption: the Kanon skill files the manifest lists, copied byte for byte.
                 continue
             if rel == os.path.join("scripts", "sync-rules.py"):
                 # Narrow exemption: the public Kanon source URL and its cache path, nothing else.
@@ -228,9 +237,10 @@ class NewRepoTest(unittest.TestCase):
         skip = {".ai", ".claude/skills/openspec-apply-change", ".claude/skills/openspec-archive-change",
                 ".claude/skills/openspec-explore", ".claude/skills/openspec-propose", ".claude/skills/openspec-sync-specs",
                 "composer.lock"}
+        synced = skill_paths(self.repo)
         for path, text in file_texts(self.repo):
             rel = os.path.relpath(path, self.repo)
-            if any(rel == k or rel.startswith(k + os.sep) for k in skip):
+            if rel in synced or any(rel == k or rel.startswith(k + os.sep) for k in skip):
                 continue
             self.assertIsNone(pattern.search(text), rel)
 
@@ -246,19 +256,31 @@ class NewRepoTest(unittest.TestCase):
 
     def fake_skills(self):
         """A git repo built from the product's own rule copies (frontmatter stripped, body at the manifest
-        source), whose commit becomes the product's pin. The manifest sha256 values stay as shipped."""
+        source), its skill files at kanon/<path> and a stack-set file, whose commit becomes the product's pin.
+        The manifest sha256 values stay as shipped."""
         path = os.path.join(self.repo, "scripts", "rules-manifest.json")
         manifest = json.loads(read(path))
         fake = os.path.join(self.tmp.name, "fake-skills")
+
+        def put(rel, data):
+            dest = os.path.join(fake, rel)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "wb") as f:
+                f.write(data)
+
         for rule in manifest["rules"]:
             with open(os.path.join(self.repo, ".ai", "rules", rule["file"]), "rb") as f:
                 data = f.read()
             m = re.match(rb"---\npaths:\n(?:  - \"[^\n]*\"\n)+---\n\n", data)
             self.assertIsNotNone(m, rule["file"])
-            dest = os.path.join(fake, rule["source"])
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            with open(dest, "wb") as f:
-                f.write(data[m.end():])
+            put(rule["source"], data[m.end():])
+        for rel in manifest["skills"]["files"]:
+            with open(os.path.join(self.repo, ".claude", "skills", *rel.split("/")), "rb") as f:
+                put("kanon/" + rel, f.read())
+        put("playbooks/scripts/stack-sets.json", json.dumps({
+            "exclude": {"dirs": ["tests", "fixtures"], "suffixes": [".test.mjs"]},
+            "stacks": {manifest["skills"]["stack"]: {"skills": ["symfony-kanon", "kanon-pr-audit"],
+                                                      "siblings": ["core-kanon", "php-kanon"]}}}).encode())
 
         def git(*args):
             return subprocess.run(
@@ -308,6 +330,24 @@ class NewRepoTest(unittest.TestCase):
         self.assertNotIn("edited", read(os.path.join(rules, "php-core.md")))
         run = self.run_sync("--check", "--skills", fake)
         self.assertEqual(0, run.returncode, run.stdout + run.stderr)
+        mine = os.path.join(self.repo, ".claude", "skills", "my-skill", "SKILL.md")
+        os.makedirs(os.path.dirname(mine))
+        with open(mine, "w", encoding="utf-8", newline="") as f:
+            f.write("# Mine\n")
+        drifted = os.path.join(self.repo, ".claude", "skills", "symfony-kanon", "SKILL.md")
+        good = read(drifted)
+        with open(drifted, "a", encoding="utf-8") as f:
+            f.write("edited\n")
+        run = self.run_sync("--check", "--skills", fake)
+        self.assertEqual(1, run.returncode)
+        self.assertIn(".claude/skills/symfony-kanon/SKILL.md", run.stderr)
+        self.assertEqual(1, self.run_sync("--check").returncode)
+        run = self.run_sync("--skills", fake)
+        self.assertEqual(0, run.returncode, run.stdout + run.stderr)
+        self.assertEqual(good, read(drifted))
+        self.assertEqual("# Mine\n", read(mine))
+        run = self.run_sync("--check", "--skills", fake)
+        self.assertEqual(0, run.returncode, run.stdout + run.stderr)
 
     def test_22_cache_dirs_never_reach_a_product(self):
         # Uses a temp copy of the template tree, so the real template is never touched.
@@ -336,6 +376,46 @@ class NewRepoTest(unittest.TestCase):
             text = read(os.path.join(self.repo, ".ai", "rules", rule["file"]))
             self.assertEqual(1, len(KANON_HEADER_RE.findall(text)), rule["file"])
             self.assertNotRegex(KANON_HEADER_RE.sub("", text), re.compile(r"codyssey", re.I), rule["file"])
+
+    def test_25_product_ships_the_kanon_skills_and_config(self):
+        self.build()
+        skills = os.path.join(self.repo, ".claude", "skills")
+        for rel in ("symfony-kanon/SKILL.md", "kanon-pr-audit/scripts/findings.mjs", "core-kanon/references/core.md",
+                    "php-kanon/references/php-core.md"):
+            self.assertTrue(os.path.isfile(os.path.join(skills, *rel.split("/"))), rel)
+        for name in ("standards-discovery", "laravel-kanon"):
+            self.assertFalse(os.path.exists(os.path.join(skills, name)), name)
+        for path in all_paths(skills):
+            self.assertFalse(path.endswith(".test.mjs"), path)
+            self.assertNotIn(os.sep + "fixtures", path)
+        listed = {os.path.relpath(p, self.repo) for p in all_paths(skills)
+                  if os.path.isfile(p) and os.path.relpath(p, skills).split(os.sep)[0] in
+                  {"symfony-kanon", "kanon-pr-audit", "core-kanon", "php-kanon"}}
+        self.assertEqual(skill_paths(self.repo), listed)
+        yml = read(os.path.join(self.repo, ".ai", "kanon.yml"))
+        self.assertRegex(yml, r"(?m)^mode: canon-first$")
+        self.assertNotIn("overlay", yml)
+        run = self.run_sync("--check")
+        self.assertEqual(0, run.returncode, run.stdout + run.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed: skipping the shipped findings.mjs run")
+    def test_26_shipped_audit_script_runs_in_a_product(self):
+        self.build(())
+        scratch = os.path.join(self.tmp.name, "audit")
+        os.makedirs(scratch)
+        empty = os.path.join(scratch, "input.jsonl")
+        open(empty, "w").close()
+        skills = os.path.join(".claude", "skills")
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, capture_output=True, text=True).stdout.strip()
+        run = subprocess.run(
+            ["node", os.path.join(skills, "kanon-pr-audit", "scripts", "findings.mjs"), "--framework", "symfony",
+             *(a for name in ("core-kanon", "php-kanon", "symfony-kanon") for a in ("--references", os.path.join(skills, name, "references"))),
+             "--kanon-yml", os.path.join(".ai", "kanon.yml"), "--families", "none", "--base", head, "--head", head,
+             "--repo", ".", "--input", empty, "--out-json", os.path.join(scratch, "findings.json"),
+             "--out-report", os.path.join(scratch, "report.md")],
+            cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(0, run.returncode, run.stdout + run.stderr)
+        self.assertIn("canon-first", read(os.path.join(scratch, "report.md")))
 
 
 if __name__ == "__main__":
