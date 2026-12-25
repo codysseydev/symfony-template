@@ -5,7 +5,7 @@ Template repository for the software factory. `scripts/new-repo.py` copies `temp
 ## Prerequisites
 
 - Node 20 or newer on the machine that runs `/preflight`. The Kanon audit step runs `kanon-pr-audit/scripts/findings.mjs` on the host, not in Docker.
-- Node 22.18 or newer for whoever changes this template. `scripts/compile-kanon.py` and its test run the Kanon compiler. Products never run it.
+- Node 22.18 or newer on the 22 line, or 24.2 or newer, for whoever changes this template. `scripts/compile-kanon.py` and its test run the Kanon compiler. Products never run it.
 - python3 for `scripts/sync-rules.py`. The skills hold no Python.
 - A skill with the same name in `~/.claude/skills/` wins over the project copy in `.claude/skills/`. A developer with an older personal copy of `kanon-pr-audit` or `symfony-kanon` runs that one, so remove or update it.
 
@@ -60,7 +60,7 @@ Folder and file names may carry tokens. `module-template/` is the stub for one `
 - `scripts/sync-rules.py` and `scripts/rules-manifest.json`: the product's own copy of the rule sync, run as `python3 scripts/sync-rules.py [--check | --update]`.
 - Kanon skills in `.claude/skills/`: `symfony-kanon`, `kanon-pr-audit`, `core-kanon` and `php-kanon`, synced from the same pin as the rules. `/preflight` runs `/kanon-pr-audit` after the gates.
 - `.ai/kanon.yml`: `mode: canon-first`, read by `kanon-pr-audit`.
-- `kanon-phparkitect.php` and `kanon-phpstan.neon`: eight Kanon rules compiled into the product's own gates. `phparkitect.php` includes the first (SYM-018, SYM-030, SYM-036, SYM-083) and `phpstan.neon` includes the second after `spaze/phpstan-disallowed-calls` (SYM-059, SYM-060, SYM-096, SYM-098). They are generated, so do not edit them. Running them needs neither Node nor a checkout of the Kanon source. SYM-059 does not see `find()` on a class that extends `ServiceEntityRepository`, because doctrine-bundle overrides `find()` there; SYM-083 already reports such a `*Repository` class.
+- `kanon-phparkitect.php` and `kanon-phpstan.neon`: eight Kanon rules compiled into the product's own gates. `phparkitect.php` includes the first (SYM-018, SYM-030, SYM-036, SYM-083) and `phpstan.neon` includes the second after `spaze/phpstan-disallowed-calls` (SYM-059, SYM-060, SYM-096, SYM-098). They are generated, so do not edit them. Running them needs neither Node nor a checkout of the Kanon source. In a handler, SYM-059 reports only `EntityRepository::find()`: it misses `EntityManagerInterface::find()`, and `find()` on a class that extends `ServiceEntityRepository`, which overrides it (SYM-083 reports such a `*Repository` class).
 
 ## Frontend and CORS
 
@@ -76,7 +76,7 @@ The dev Traefik routes `<slug>.test` and `localhost` to the PHP container. Route
 python3 -m unittest discover -s tests
 ```
 
-These tests build sample repositories and inspect them, and test the import sorter. They do not need Docker. `tests/test_kanon_checks.py` runs `scripts/compile-kanon.py --check` with Node, and fetches the pinned commit into `template/.cache/codyssey-skills` once unless `KANON_SKILLS_DIR` names a checkout that has it. It skips when Node is missing or the fetch fails.
+These tests build sample repositories and inspect them, and test the import sorter. They do not need Docker. `tests/test_kanon_checks.py` runs `scripts/compile-kanon.py --check` with Node, and fetches the pinned commit into `template/.cache/codyssey-skills` once unless `KANON_SKILLS_DIR` names a checkout that has it. That comparison skips only when Node is missing or the source repository cannot be reached. It fails when the repository answers but lacks the pinned commit.
 
 The gate run builds three repositories (namespaces that sort before Doctrine, between Framework and Symfony, and after Tests) and runs the whole recipe on each. In the first repository it then copies the classes in `tests/kanon-breaches/` into a module and runs `arkitect` and `phpstan` again. The reported rule IDs per class must be exactly the expected set. It needs Docker and about three minutes:
 
