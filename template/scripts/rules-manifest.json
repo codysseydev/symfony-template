@@ -1,20 +1,26 @@
 {
+  "source": {
+    "repository": "codysseydev/codyssey-skills",
+    "commit": "bb80b46a796157f306108cab826375e09420091b"
+  },
   "rules": [
     {
       "file": "php-core.md",
-      "source": "kanon/laravel-kanon/references/php-core.md",
+      "source": "kanon/php-kanon/references/php-core.md",
       "paths": [
         "{{PRODUCT_NAMESPACE}}/**",
         "Framework/**",
         "tools/**"
-      ]
+      ],
+      "sha256": "dc91a44cf9fd3b61d348d805a03aaac8f0d36880200ad764310dd030ed6c6a2a"
     },
     {
       "file": "reliability.md",
-      "source": "kanon/laravel-kanon/references/reliability.md",
+      "source": "kanon/php-kanon/references/reliability.md",
       "paths": [
         "{{PRODUCT_NAMESPACE}}/**"
-      ]
+      ],
+      "sha256": "0be2d2372acd691bd1a88eb456b3a7323fde9053dec96ccec64fcc381a0563a0"
     },
     {
       "file": "symfony.md",
@@ -23,7 +29,8 @@
         "{{PRODUCT_NAMESPACE}}/**",
         "Framework/**",
         "config/**"
-      ]
+      ],
+      "sha256": "c332e21c2c422a51bb9da851cd2066accb5a312ee74bb12eddf63a9a50fa6f86"
     }
   ]
 }

@@ -8,8 +8,8 @@ EM_DASH = chr(0x2014)
 TOKEN_RE = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 SYNC_SOURCE_URL = "https://github.com/codysseydev/codyssey-skills"
 SYNC_CACHE_PATH = ".cache/codyssey-skills"
-# The shipped manifest names its Kanon sources by path; the owner accepted that one Laravel mention.
-MANIFEST_SOURCE_DIR = "kanon/laravel-kanon/references/"
+# The manifest records the repository its pin belongs to; other scripts read this shape.
+MANIFEST_REPOSITORY = '"repository": "codysseydev/codyssey-skills"'
 KANON_HEADER_RE = re.compile(r'<!-- Generated from kanon/catalog/[a-z0-9-]+\.json in codysseydev/codyssey-skills by "node kanon/scripts/catalog\.mjs generate"\. Do not edit by hand\. -->')
 
 spec = importlib.util.spec_from_file_location("new_repo", SCRIPT)
@@ -138,6 +138,9 @@ class NewRepoTest(unittest.TestCase):
             if rel == os.path.join("scripts", "sync-rules.py"):
                 # Narrow exemption: the public Kanon source URL and its cache path, nothing else.
                 text = text.replace(SYNC_SOURCE_URL, "").replace(SYNC_CACHE_PATH, "")
+            if rel == os.path.join("scripts", "rules-manifest.json"):
+                # Narrow exemption: the repository name of the pin, nothing else.
+                text = text.replace(MANIFEST_REPOSITORY, "")
             if os.path.dirname(rel) == os.path.join(".ai", "rules"):
                 # Narrow exemption: the generated-header line the Kanon source writes into every reference; any other mention still fails.
                 text = KANON_HEADER_RE.sub("", text)
@@ -145,9 +148,13 @@ class NewRepoTest(unittest.TestCase):
         for private in (".env", "auth.json", "patches.lock.json"):
             self.assertFalse(os.path.exists(os.path.join(self.repo, private)), private)
 
-    def test_8b_sync_script_is_the_only_codyssey_mention(self):
-        # The shipped script names the public Kanon source repo by URL and cache path. Nothing else.
+    def test_8b_sync_script_and_manifest_name_the_source_only_as_allowed(self):
+        # The shipped script names the public Kanon source repo by URL and cache path, the manifest by
+        # the repository of its pin. Nothing else in either.
         self.build()
+        manifest = read(os.path.join(self.repo, "scripts", "rules-manifest.json"))
+        self.assertEqual(1, manifest.count(MANIFEST_REPOSITORY))
+        self.assertNotRegex(manifest.replace(MANIFEST_REPOSITORY, ""), re.compile(r"codyssey", re.I))
         text = read(os.path.join(self.repo, "scripts", "sync-rules.py"))
         self.assertIn(SYNC_SOURCE_URL, text)
         stripped = text.replace(SYNC_SOURCE_URL, "").replace(SYNC_CACHE_PATH, "")
@@ -225,9 +232,6 @@ class NewRepoTest(unittest.TestCase):
             rel = os.path.relpath(path, self.repo)
             if any(rel == k or rel.startswith(k + os.sep) for k in skip):
                 continue
-            if rel == os.path.join("scripts", "rules-manifest.json"):
-                # Narrow exemption: the Kanon source path names, any other Laravel mention still fails.
-                text = text.replace(MANIFEST_SOURCE_DIR, "")
             self.assertIsNone(pattern.search(text), rel)
 
     def test_18_module_services_and_routes_are_imported_from_modules_php(self):
@@ -241,22 +245,39 @@ class NewRepoTest(unittest.TestCase):
         self.assertIn("/.claude/worktrees", read(os.path.join(TEMPLATE, ".gitignore")))
 
     def fake_skills(self):
-        """Build a skills dir from the product's own rule copies: frontmatter stripped, body at the manifest source."""
-        manifest = json.loads(read(os.path.join(self.repo, "scripts", "rules-manifest.json")))["rules"]
+        """A git repo built from the product's own rule copies (frontmatter stripped, body at the manifest
+        source), whose commit becomes the product's pin. The manifest sha256 values stay as shipped."""
+        path = os.path.join(self.repo, "scripts", "rules-manifest.json")
+        manifest = json.loads(read(path))
         fake = os.path.join(self.tmp.name, "fake-skills")
-        for rule in manifest:
-            text = read(os.path.join(self.repo, ".ai", "rules", rule["file"]))
-            m = re.match(r"---\npaths:\n(?:  - \"[^\n]*\"\n)+---\n\n", text)
+        for rule in manifest["rules"]:
+            with open(os.path.join(self.repo, ".ai", "rules", rule["file"]), "rb") as f:
+                data = f.read()
+            m = re.match(rb"---\npaths:\n(?:  - \"[^\n]*\"\n)+---\n\n", data)
             self.assertIsNotNone(m, rule["file"])
             dest = os.path.join(fake, rule["source"])
             os.makedirs(os.path.dirname(dest), exist_ok=True)
-            with open(dest, "w", encoding="utf-8", newline="") as f:
-                f.write(text[m.end():])
+            with open(dest, "wb") as f:
+                f.write(data[m.end():])
+
+        def git(*args):
+            return subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                 "-c", "core.autocrlf=false", *args],
+                cwd=fake, check=True, capture_output=True, text=True).stdout.strip()
+
+        git("init", "--quiet")
+        git("add", "-A")
+        git("commit", "--quiet", "-m", "rules")
+        manifest["source"]["commit"] = git("rev-parse", "HEAD")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(manifest, f, indent=2)
         return fake
 
-    def run_sync(self, fake, *flags):
-        return subprocess.run([sys.executable, os.path.join("scripts", "sync-rules.py"), *flags, "--skills", fake],
-                              cwd=self.repo, capture_output=True, text=True)
+    def run_sync(self, *flags):
+        env = {k: v for k, v in os.environ.items() if k != "KANON_SKILLS_DIR"}
+        return subprocess.run([sys.executable, os.path.join("scripts", "sync-rules.py"), *flags],
+                              cwd=self.repo, capture_output=True, text=True, env=env)
 
     def test_19_product_ships_sync_script_and_manifest(self):
         self.build()
@@ -267,7 +288,7 @@ class NewRepoTest(unittest.TestCase):
 
     def test_20_shipped_sync_script_checks_clean_in_a_product(self):
         self.build()
-        run = self.run_sync(self.fake_skills(), "--check")
+        run = self.run_sync("--check")
         self.assertEqual(0, run.returncode, run.stdout + run.stderr)
 
     def test_21_local_rule_survives_sync_in_a_product(self):
@@ -280,12 +301,12 @@ class NewRepoTest(unittest.TestCase):
         before = read(local)
         with open(os.path.join(rules, "php-core.md"), "a", encoding="utf-8") as f:
             f.write("edited\n")
-        self.assertEqual(1, self.run_sync(fake, "--check").returncode)
-        run = self.run_sync(fake)
+        self.assertEqual(1, self.run_sync("--check", "--skills", fake).returncode)
+        run = self.run_sync("--skills", fake)
         self.assertEqual(0, run.returncode, run.stdout + run.stderr)
         self.assertEqual(before, read(local))
         self.assertNotIn("edited", read(os.path.join(rules, "php-core.md")))
-        run = self.run_sync(fake, "--check")
+        run = self.run_sync("--check", "--skills", fake)
         self.assertEqual(0, run.returncode, run.stdout + run.stderr)
 
     def test_22_cache_dirs_never_reach_a_product(self):
