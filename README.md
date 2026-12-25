@@ -58,6 +58,7 @@ Folder and file names may carry tokens. `module-template/` is the stub for one `
 - `scripts/sync-rules.py` and `scripts/rules-manifest.json`: the product's own copy of the rule sync, run as `python3 scripts/sync-rules.py [--check | --update]`.
 - Kanon skills in `.claude/skills/`: `symfony-kanon`, `kanon-pr-audit`, `core-kanon` and `php-kanon`, synced from the same pin as the rules. `/preflight` runs `/kanon-pr-audit` after the gates.
 - `.ai/kanon.yml`: `mode: canon-first`, read by `kanon-pr-audit`.
+- `kanon-phparkitect.php` and `kanon-phpstan.neon`: eight Kanon rules compiled into the product's own gates. `phparkitect.php` includes the first (SYM-018, SYM-030, SYM-036, SYM-083) and `phpstan.neon` includes the second after `spaze/phpstan-disallowed-calls` (SYM-059, SYM-060, SYM-096, SYM-098). They are generated, so do not edit them. Running them needs neither Node nor a checkout of the Kanon source. SYM-059 does not see `find()` on a class that extends `ServiceEntityRepository`, because doctrine-bundle overrides `find()` there; SYM-083 already reports such a `*Repository` class.
 
 ## Test the template
 
@@ -65,9 +66,9 @@ Folder and file names may carry tokens. `module-template/` is the stub for one `
 python3 -m unittest discover -s tests
 ```
 
-These tests build sample repositories and inspect them, and test the import sorter. They do not need Docker.
+These tests build sample repositories and inspect them, and test the import sorter. They do not need Docker. `tests/test_kanon_checks.py` runs `scripts/compile-kanon.py --check` with Node, and fetches the pinned commit into `template/.cache/codyssey-skills` once unless `KANON_SKILLS_DIR` names a checkout that has it. It skips when Node is missing or the fetch fails.
 
-The gate run builds three repositories (namespaces that sort before Doctrine, between Framework and Symfony, and after Tests) and runs the whole recipe on each. It needs Docker and about three minutes:
+The gate run builds three repositories (namespaces that sort before Doctrine, between Framework and Symfony, and after Tests) and runs the whole recipe on each. In the first repository it then copies the classes in `tests/kanon-breaches/` into a module and runs `arkitect` and `phpstan` again. The reported rule IDs per class must be exactly the expected set. It needs Docker and about three minutes:
 
 ```
 SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
@@ -99,7 +100,8 @@ A plain run and `--update` read git objects from the checkout named by `--skills
 1. Pick a codyssey-skills commit where `node kanon/kanon-compile/scripts/compile.mjs prove` passes, run in a checkout of that repository. Pin no other commit.
 2. Run `python3 template/scripts/sync-rules.py --update --ref <sha>` with the full sha. Without `--ref` it takes the newest main, or the `HEAD` of the `--skills` checkout.
 3. Review the rule and skill diff.
-4. Commit the manifest and the copies together and open a pull request.
+4. Run `python3 scripts/compile-kanon.py` and review the diff of `template/kanon-phparkitect.php` and `template/kanon-phpstan.neon`. A product's own `sync-rules.py --update` moves rules and skills but not these two files, which keep the template's version.
+5. Commit the manifest, the copies and the two generated files together and open a pull request.
 
 If a source file is missing at the new commit, `--update` reports it, changes nothing and exits 1.
 
