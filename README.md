@@ -84,13 +84,13 @@ SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
 The files in `template/.ai/rules/` (except `index.md`) are copies of the Kanon references in [codysseydev/codyssey-skills](https://github.com/codysseydev/codyssey-skills) under `kanon/`, taken at one pinned commit. Each copy is a `paths:` header plus the source bytes. `template/scripts/rules-manifest.json` holds the pin in its `source.commit` key and lists every copy with its source path, globs and the sha256 of the source. The manifest keeps the `{{PRODUCT_NAMESPACE}}` token in its globs; `new-repo.py` fills it per product, the same way it fills the rule copies.
 
 ```
-python3 template/scripts/sync-rules.py --check  # offline: exit 1 and list every copy that differs from the manifest
+python3 template/scripts/sync-rules.py --check  # offline: exit 1 and list every rule copy and skill file that differs from the manifest
 python3 template/scripts/sync-rules.py          # restore the copies from the pinned commit
 ```
 
 There is one script. It finds its repository root as its own `scripts/..`, so it works on `template/` here and on the product root in a generated repository. Every product carries the same script and pin as `scripts/sync-rules.py` and `scripts/rules-manifest.json`. It checks and restores its copies with the two commands above, run from its root without the `template/` prefix, and picks up later Kanon changes by moving its own pin with `--update`.
 
-A plain run and `--update` read git objects from the checkout named by `--skills <dir>` or `KANON_SKILLS_DIR`. Without one, the script shallow-fetches the commit into `.cache/codyssey-skills` (gitignored; `new-repo.py` never copies a `.cache` folder into a product). `--check` needs neither network nor git. Given a checkout, it also compares every copy with its source at the pinned commit.
+A plain run and `--update` read git objects from the checkout named by `--skills <dir>` or `KANON_SKILLS_DIR`. Without one, the script shallow-fetches the commit into `.cache/codyssey-skills` (gitignored; `new-repo.py` never copies a `.cache` folder into a product). `--check` needs neither network nor git. Given a checkout, it also compares every rule copy and skill file with its source at the pinned commit.
 
 `tests/test_rules_drift.py` runs `--check`, so the unit tests fail when a copy differs from the manifest. They need no network. They do not tell you that the pin is behind codyssey-skills main.
 
@@ -98,10 +98,16 @@ A plain run and `--update` read git objects from the checkout named by `--skills
 
 1. Pick a codyssey-skills commit where `node kanon/kanon-compile/scripts/compile.mjs prove` passes, run in a checkout of that repository. Pin no other commit.
 2. Run `python3 template/scripts/sync-rules.py --update --ref <sha>` with the full sha. Without `--ref` it takes the newest main, or the `HEAD` of the `--skills` checkout.
-3. Review the rule diff.
+3. Review the rule and skill diff.
 4. Commit the manifest and the copies together and open a pull request.
 
 If a source file is missing at the new commit, `--update` reports it, changes nothing and exits 1.
+
+Adding a rule copy means adding a manifest entry (`file`, `source`, `paths`), running `--update --ref <the pinned sha>` and adding a row to `template/.ai/rules/index.md`.
+
+Each upstream reference starts with a generated-header comment that names the Kanon source repository. `test_8_no_private_leftovers` strips that line from the `.ai/rules/` copies before it searches for private names. It also allows the source URL and cache path in `sync-rules.py` and the `repository` value in the manifest.
+
+A product records its own rule decisions in `.ai/rules/local-*.md`. The check does not report those files as stray and the sync never modifies or deletes them. An edited synced copy shows as drift.
 
 ### Skill folders
 
@@ -110,12 +116,6 @@ The same script and pin also write the Kanon skill folders into `.claude/skills/
 `skills.files` in the manifest lists each copied file with its sha256. Only `--update` writes it. It is a lock that lets the offline `--check` name a drifted file, not a list of skill names to keep by hand. `--check` also reports a file inside one of those four folders that the manifest does not list. Other folders in `.claude/skills/` (the product's own skills and the template's) are never read, reported or touched.
 
 `--update` removes a file that left the set when its bytes still match the old lock, and reports one that was edited and leaves it. An unlisted file is never deleted. A manifest without `skills` syncs rules only. An unknown stack, a missing `stack-sets.json` or a skill folder with no files left is reported and `--update` writes nothing.
-
-Adding a rule copy means adding a manifest entry (`file`, `source`, `paths`), running `--update --ref <the pinned sha>` and adding a row to `template/.ai/rules/index.md`.
-
-Each upstream reference starts with a generated-header comment that names the Kanon source repository. `test_8_no_private_leftovers` strips that line from the `.ai/rules/` copies before it searches for private names. It also allows the source URL and cache path in `sync-rules.py` and the `repository` value in the manifest.
-
-A product records its own rule decisions in `.ai/rules/local-*.md`. The check does not report those files as stray and the sync never modifies or deletes them. An edited synced copy shows as drift.
 
 ## Factory recipe for this repository
 
