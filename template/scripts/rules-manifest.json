@@ -1,7 +1,7 @@
 {
   "source": {
     "repository": "codysseydev/codyssey-skills",
-    "commit": "bb80b46a796157f306108cab826375e09420091b"
+    "commit": "9c62d6e6a7c9afeeb593d893806fbb3b9476764f"
   },
   "rules": [
     {
@@ -32,5 +32,24 @@
       ],
       "sha256": "c332e21c2c422a51bb9da851cd2066accb5a312ee74bb12eddf63a9a50fa6f86"
     }
-  ]
+  ],
+  "skills": {
+    "stack": "symfony",
+    "files": {
+      "core-kanon/SKILL.md": "1962db3abacf3b808a85b254c83c669ee763567dbe31e77370836aa6b670d644",
+      "core-kanon/references/core.md": "1598eb75add0bec3e423df24b86309147397ac3571ace526dc6c34c7111fc482",
+      "kanon-pr-audit/SKILL.md": "df52ea0d47905439bc97053365c32e369b70acfbd7fb040a6d80de5f3470c8d3",
+      "kanon-pr-audit/references/auditor-contract.md": "7bebeb991f86d6975b660e6856ec5c87e140b31f9eee7b343678478fa186d982",
+      "kanon-pr-audit/references/fan-out.md": "a330087b27b8f7c25edcd5fc4a16a3d4a8acbaacf0d677c15c56a843e12cf999",
+      "kanon-pr-audit/references/findings.schema.json": "8da8b45db1294c2a4840bc71c7611f288180ff4dafda6a4300e0cb8987c054d2",
+      "kanon-pr-audit/scripts/findings.mjs": "9c8dadefec5f9db9f16608863d41cecc91dc001ce0696890ac0b0dd2f7fe7214",
+      "php-kanon/SKILL.md": "b487392ad22ab3c0762571e9fd5553399878c87daa91853d48126b0106e994eb",
+      "php-kanon/references/domain-correctness.md": "963188f29655ea6500b9e075f21fe1875ed00cb2ea96e6e9d58e157232e6bef4",
+      "php-kanon/references/php-core.md": "dc91a44cf9fd3b61d348d805a03aaac8f0d36880200ad764310dd030ed6c6a2a",
+      "php-kanon/references/reliability.md": "0be2d2372acd691bd1a88eb456b3a7323fde9053dec96ccec64fcc381a0563a0",
+      "symfony-kanon/SKILL.md": "dd838710a87cd8204f0c376aa4c65f66e8517d360f209873987d46bf2991bfb4",
+      "symfony-kanon/references/departures.md": "0ae78196e0aaebdc0a303cdff65f95b4739b234c7082bb34a1a19c16c205c880",
+      "symfony-kanon/references/symfony.md": "c332e21c2c422a51bb9da851cd2066accb5a312ee74bb12eddf63a9a50fa6f86"
+    }
+  }
 }

@@ -2,7 +2,8 @@
 name: preflight
 description: >-
   Run the {{PRODUCT_NAME}} pre-PR verification chain: every gate in
-  .factory/recipe.yml in order, stopping at the first failure. Use when the user says "preflight", "run the
+  .factory/recipe.yml in order, stopping at the first failure, then the Kanon
+  PR audit of the branch diff. Use when the user says "preflight", "run the
   checks", "verify before pushing", "is this ready for a PR", or before opening or
   updating a pull request. Not for reviewing someone else's PR.
 ---
@@ -42,10 +43,20 @@ Notes that hold for any recipe:
 
 ## Rule audit
 
-Preflight runs the gates only. A rule audit step is added here when the Kanon PR
-audit skill ships.
+Run this once every gate has passed. The gates run in Docker; the audit script does
+not, so check `node` on the host first (`node --version`). If `node` is missing or
+older than 20, stop and say that `/preflight` needs Node 20 or newer on this machine
+to run `kanon-pr-audit/scripts/findings.mjs`.
+
+Then run `/kanon-pr-audit` on the branch diff. Report each finding with its rule ID,
+file and line.
 
 ## Final report
 
 One line per gate: PASS or FAIL plus the relevant number (files fixed, violations,
-errors, tests passed), then a verdict: ready to push, or what must change first.
+errors, tests passed). One line for the audit: the number of high, med and low
+findings.
+
+Then a verdict: ready to push, or what must change first. A high finding (a broken
+MUST or MUST NOT) goes under what must change first. List med and low findings; they
+do not block.
