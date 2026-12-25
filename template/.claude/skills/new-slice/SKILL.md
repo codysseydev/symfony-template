@@ -104,8 +104,10 @@ autowired, autoconfigured service, and `<module>-routes.php` imports the
 - Product classes depend on `Framework\Bus\CommandBus`, `Framework\Bus\QueryBus` or
   `Framework\Bus\EventBus`, never on `MessageBusInterface` or the container.
 - An entity gets a repository interface and a `Doctrine<Entity>Repository` whose
-  `add()` only calls `persist()`. The interface is autowired to its one
-  implementation.
+  `add()` only calls `persist()`. Exception: when the entity has a unique index
+  on a business value such as an email, `add()` also flushes and turns the
+  duplicate-key violation into a domain exception (SYM-083, PHP-059). The
+  interface is autowired to its one implementation.
 - `QueryBus::ask()` is typed by `tools/phpstan/QueryBusReturnTypeExtension.php`: it
   resolves `<Query>Handler::__invoke()`, so name the handler after the query.
 
