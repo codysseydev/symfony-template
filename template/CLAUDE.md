@@ -35,7 +35,7 @@ Run `/domain-design` before `/new-module` or `/new-slice` when a change adds a c
 
 Never run `bin/console make:*` (MakerBundle is not installed). Scaffold with `/new-slice` and `/new-module`, which produce the layout the rules and architecture tests expect.
 
-The gates are the checks listed in `.factory/recipe.yml`, and they run in Docker. Run `/preflight` before pushing or opening a PR; once the gates pass it runs the Kanon audit. Do not copy the commands into other files; the recipe is the single source.
+The gates are the checks listed in `.factory/recipe.yml`, and they run in Docker. Run `/preflight` before pushing or opening a PR; once the gates pass it runs the Kanon audit. Do not copy the commands into other files; the recipe is the single source. `kanon-phparkitect.php` and `kanon-phpstan.neon` hold eight generated Kanon rules that `arkitect` and `phpstan` enforce. Do not edit them.
 
 The coding style comes from PHP CS Fixer (`@Symfony`, then `@PER-CS3x0`, imports sorted alphabetically). Run `composer cs` to see what it would change and `vendor/bin/php-cs-fixer fix` to apply it.
 

@@ -8,6 +8,8 @@ The copies are pinned to one commit of the Kanon source repository. `scripts/rul
 - `python3 scripts/sync-rules.py` restores the copies from the pinned commit. It fetches that commit, so it needs network unless `.cache/` already has it or you give a checkout of the Kanon source repository with `--skills <dir>` or the `KANON_SKILLS_DIR` environment variable.
 - `python3 scripts/sync-rules.py --update` moves the pin to the newest main and rewrites the copies and the manifest. Add `--ref <sha>` (the full sha) to pick the commit. Review the rule diff and commit the manifest and the copies together.
 
+`kanon-phparkitect.php` and `kanon-phpstan.neon` at the repository root are generated from the same pin, so do not edit them. `sync-rules.py --update` does not move them.
+
 The same script and pin also copy the Kanon skill folders into `.claude/skills/` (`symfony-kanon`, `kanon-pr-audit`, `core-kanon`, `php-kanon`). `--check` reports a drifted or stray file there, and other skill folders are left alone.
 
 | Applies to | Rule file | Governs |
