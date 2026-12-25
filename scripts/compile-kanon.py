@@ -4,10 +4,17 @@
     python3 scripts/compile-kanon.py            write template/kanon-phparkitect.php and template/kanon-phpstan.neon
     python3 scripts/compile-kanon.py --check    write nothing, exit 1 when either file is missing or differs
 
-The rule IDs, the stack and the two file names live here and nowhere else. The compiler is
+Exit codes:
+    0    both files are current, or were written
+    1    a file is missing or differs, or a rule does not compile
+    2    the check could not run: node or git is missing, the Node version is not supported, or the pinned
+         commit or its `kanon` folder cannot be read
+
+TARGETS below decides which rule IDs go into which file. template/phparkitect.php and template/phpstan.neon
+include the files by name, and tests/test_gates.py expects the same rule IDs. The compiler is
 kanon/kanon-compile/scripts/compile.mjs of the Kanon source repository. It runs from a copy of the `kanon`
 folder taken with `git archive` at the pinned commit, so the working tree of a checkout never leaks in.
-Needs node (22.18 or newer) and the pinned commit.
+Needs git, the pinned commit and Node 22.18 or newer on the 22 line, or 24.2 or newer (not 23, 24.0 or 24.1).
 
 Source of the commit, first match wins:
     --skills <dir>, then the KANON_SKILLS_DIR environment variable (both: a git checkout of the
@@ -20,6 +27,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 TEMPLATE = os.path.join(REPO, "template")
 COMPILE = os.path.join("kanon", "kanon-compile", "scripts", "compile.mjs")
 STACK = "symfony"
+NODE = "Node 22.18 or newer on the 22 line, or 24.2 or newer"
 TARGETS = [
     ("phparkitect", ["SYM-018", "SYM-030", "SYM-036", "SYM-083"], "kanon-phparkitect.php"),
     ("phpstan", ["SYM-059", "SYM-060", "SYM-096", "SYM-098"], "kanon-phpstan.neon"),
@@ -30,9 +38,13 @@ sync_rules = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sync_rules)
 
 
-def fail(message):
+def cannot_run(message):
     print(message, file=sys.stderr)
-    return 1
+    return 2
+
+
+def one_line(stderr):
+    return " ".join(stderr.split())
 
 
 def source_repo(given, pin):
@@ -48,14 +60,16 @@ def source_repo(given, pin):
             sync_rules.fetch(pin)
         except subprocess.CalledProcessError as e:
             return None, (f"Cannot fetch the pinned commit {pin} (needs network): "
-                          f"{e.stderr.decode('utf-8', 'replace').strip()}\nGive a checkout with --skills <dir>.")
+                          f"{one_line(e.stderr.decode('utf-8', 'replace'))} Give a checkout with --skills <dir>.")
     return sync_rules.CACHE, None
 
 
 def export_kanon(repo, pin, dest):
     archive = sync_rules.git("archive", pin, "kanon", cwd=repo)
+    # Older Pythons, such as the 3.9.6 of macOS, have no extraction filters.
+    options = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-        tar.extractall(dest, filter="data")
+        tar.extractall(dest, **options)
 
 
 def main(argv=None):
@@ -64,14 +78,20 @@ def main(argv=None):
     ap.add_argument("--skills", help="path to a git checkout of the Kanon source repository")
     args = ap.parse_args(argv)
     if not shutil.which("node"):
-        return fail("node is not installed. The Kanon compiler needs node 22.18 or newer.")
+        return cannot_run(f"node is not installed. The Kanon compiler needs {NODE}.")
+    if not shutil.which("git"):
+        return cannot_run("git is not installed. The Kanon compiler is read from the pinned commit with git.")
     pin = sync_rules.load_manifest()["source"]["commit"]
     repo, error = source_repo(args.skills or os.environ.get("KANON_SKILLS_DIR"), pin)
     if error:
-        return fail(error)
+        return cannot_run(error)
     status = 0
     with tempfile.TemporaryDirectory() as tmp:
-        export_kanon(repo, pin, tmp)
+        try:
+            export_kanon(repo, pin, tmp)
+        except subprocess.CalledProcessError as e:
+            return cannot_run(f"Cannot read the kanon folder of {pin} in {repo}, which must be the root of the checkout: "
+                              f"{one_line(e.stderr.decode('utf-8', 'replace'))}")
         params = os.path.join(tmp, "params.json")
         with open(params, "w", encoding="utf-8") as f:
             json.dump({}, f)
@@ -81,10 +101,12 @@ def main(argv=None):
             if args.check:
                 cmd.append("--check")
             run = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True)
+            if run.returncode not in (0, 1):
+                return cannot_run(f"The Kanon compiler could not run (exit {run.returncode}). It needs {NODE}. {one_line(run.stderr)}")
             print(run.stdout, end="")
             print(run.stderr, end="", file=sys.stderr)
             status |= run.returncode
-    return 1 if status else 0
+    return status
 
 
 if __name__ == "__main__":
