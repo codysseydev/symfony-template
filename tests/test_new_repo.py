@@ -337,6 +337,43 @@ class NewRepoTest(unittest.TestCase):
             self.assertEqual(1, len(KANON_HEADER_RE.findall(text)), rule["file"])
             self.assertNotRegex(KANON_HEADER_RE.sub("", text), re.compile(r"codyssey", re.I), rule["file"])
 
+    def test_25_dev_stack_is_reachable_as_slug_test_and_localhost_and_labelled_per_product(self):
+        self.build()
+        compose = read(os.path.join(self.repo, "docker-compose.dev.yml"))
+        router = "symfony-sample-product"
+        self.assertIn(f'"traefik.http.routers.{router}.rule=Host(`sample-product.test`) || Host(`localhost`)"', compose)
+        for suffix in (f"routers.{router}.entrypoints=web", f"routers.{router}.service={router}",
+                       f"services.{router}.loadbalancer.server.port=8080",
+                       f"services.{router}.loadbalancer.server.scheme=http"):
+            self.assertIn(f'"traefik.http.{suffix}"', compose)
+        self.assertIn('"product.slug=sample-product"', compose)
+        self.assertNotRegex(compose, r"traefik\.http\.(routers|services)\.symfony\.", "router and service names must carry the slug")
+        self.assertNotIn("HostRegexp", compose)
+        traefik = read(os.path.join(self.repo, ".infrastructure", "conf", "traefik", "dev", "traefik.yml"))
+        self.assertIn('constraints: "Label(`product.slug`, `sample-product`)"', traefik)
+
+    def test_26_cors_is_configured_for_one_exact_frontend_origin(self):
+        self.build()
+        bundles = read(os.path.join(self.repo, "config", "bundles.php"))
+        self.assertIn("use Nelmio\\CorsBundle\\NelmioCorsBundle;", bundles)
+        self.assertIn("NelmioCorsBundle::class => ['all' => true],", bundles)
+        config = read(os.path.join(self.repo, "config", "packages", "nelmio_cors.php"))
+        self.assertIn("'^/api/' => [", config)
+        self.assertIn("'allow_origin' => ['%env(frontend_origin:FRONTEND_URL)%'],", config)
+        self.assertIn("'allow_credentials' => true,", config)
+        self.assertEqual(2, config.count("'origin_regex' => false,"))
+        self.assertNotIn("'*'", config.replace("'^/api/'", ""), "no wildcard in the CORS config")
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, "Framework", "Cors", "FrontendOriginEnvProcessor.php")))
+        composer = json.loads(read(os.path.join(self.repo, "composer.json")))
+        self.assertIn("nelmio/cors-bundle", composer["require"])
+        lock = json.loads(read(os.path.join(self.repo, "composer.lock")))
+        self.assertIn("nelmio/cors-bundle", [p["name"] for p in lock["packages"]])
+        env_example = read(os.path.join(self.repo, ".env.example"))
+        self.assertIn("\nFRONTEND_URL=http://localhost:3000\n", env_example)
+        phpunit = read(os.path.join(self.repo, "phpunit.xml"))
+        self.assertRegex(phpunit, r'<env name="FRONTEND_URL" value="http://localhost:3999"')
+        self.assertNotIn("FRONTEND_URL", read(os.path.join(self.repo, ".env.ci")), "CI runs with no frontend origin")
+
 
 if __name__ == "__main__":
     unittest.main()
