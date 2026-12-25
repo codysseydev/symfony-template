@@ -9,10 +9,12 @@ use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
- * Sends a command through `command.bus`, which wraps the handler in a Doctrine
- * transaction (middleware `doctrine_transaction`). A handler that throws has its
- * exception rethrown as it was, not wrapped in HandlerFailedException, so a
- * domain exception keeps its HTTP status.
+ * Sends a command through `command.bus`, which validates it (middleware
+ * `validation`) and wraps the handler in a Doctrine transaction (middleware
+ * `doctrine_transaction`). A handler that throws has its exception rethrown as it
+ * was, not wrapped in HandlerFailedException, so a domain exception keeps its HTTP
+ * status. An event listener that throws surfaces as DelayedMessageHandlingException,
+ * which is left wrapped because the command has already committed.
  */
 final readonly class CommandBus
 {

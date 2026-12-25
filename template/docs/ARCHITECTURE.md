@@ -44,15 +44,30 @@ One action is one folder holding every piece it needs:
   <Action>Controller.php       single-action __invoke() with a #[Route]
   <Action>Request.php          input DTO read with #[MapRequestPayload]
   <Action>Resource.php         maps the result to an array for JsonResponse
-  <Action>Event.php            past-tense fact, only when state changes
-  Tests/                       tests live beside the code
+  <Fact>Event.php              past-tense fact, only when state changes
+  <Fact><Job>Listener.php      one job that follows the event, on event.bus
+  Tests/                       tests and Foundry factories live beside the code
 ```
+
+`Health/GetStatus` is the sample read slice and `Health/RecordHeartbeat` the sample write slice, with an entity, a repository, an event, a listener, a migration and tests. The write slice has no route.
 
 Entities, enums and exceptions sit in the slice or entity concept folder that owns them, never in type folders such as `Entity/` or `Enums/`.
 
 ## Buses
 
-`Framework\Bus\CommandBus::dispatch()` sends a command through `command.bus`, which runs the handler in a Doctrine transaction. `Framework\Bus\QueryBus::ask()` sends a query through `query.bus` and returns the handler's result. A handler declares its bus with `#[AsMessageHandler(bus: 'command.bus')]` or `#[AsMessageHandler(bus: 'query.bus')]`. Controllers depend on the two bus classes, never on `MessageBusInterface`.
+There are three buses, each behind a class in `Framework\Bus`:
+
+- `CommandBus::dispatch()` sends a command through `command.bus`, which validates the command's `#[Assert\...]` constraints and then runs the handler in a Doctrine transaction.
+- `QueryBus::ask()` sends a query through `query.bus` and returns the handler's result.
+- `EventBus::dispatch()` sends a domain event through `event.bus`, always with `DispatchAfterCurrentBusStamp`. The listeners run after the command's transaction has committed, and not at all when the command fails. An event may have no listener.
+
+A handler or listener declares its bus with `#[AsMessageHandler(bus: 'command.bus')]`, `#[AsMessageHandler(bus: 'query.bus')]` or `#[AsMessageHandler(bus: 'event.bus')]`. Product classes depend on the three bus classes, never on `MessageBusInterface`.
+
+A listener that throws cannot undo the command, because the command has already committed. The caller of `CommandBus::dispatch()` gets a `DelayedMessageHandlingException`. `event.bus` opens no transaction, so a listener that changes state dispatches a command.
+
+## Tests
+
+Tests run with PHPUnit. A test that touches the database carries Foundry's `#[ResetDatabase]`, which drops the database, recreates it and runs the migrations. In the test environment `_test` is added to the database name in `DATABASE_URL`, so your own database is never the one dropped. Each entity has a Foundry factory in the `Tests/` folder of its slice. Assert dispatched events with `InteractsWithMessenger` from `zenstruck/messenger-test`.
 
 ## Gates
 
