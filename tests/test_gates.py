@@ -3,6 +3,7 @@ Symfony, and after Tests, then run the whole .factory/recipe.yml (setup, five ch
 
 Needs Docker and about a minute per repository, so it only runs when SYMFONY_TEMPLATE_GATES=1:
     SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
+Without it only GateReportTest runs, which needs no Docker.
 
 The first repository also gets the classes of tests/kanon-breaches/ after its five checks passed. The `arkitect`
 and `phpstan` checks must then fail, and the rule IDs they report per class must be exactly the expected ones."""
@@ -15,6 +16,10 @@ BREACHES = os.path.join(REPO, "tests", "kanon-breaches")
 spec = importlib.util.spec_from_file_location("new_repo", SCRIPT)
 new_repo = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(new_repo)
+
+spec = importlib.util.spec_from_file_location("compile_kanon", os.path.join(REPO, "scripts", "compile-kanon.py"))
+compile_kanon = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(compile_kanon)
 
 CASES = [
     ("Aardvark Works", "aardvark-works", "Clients,Packs"),
@@ -45,19 +50,37 @@ EXPECTED_PHPSTAN = collections.Counter({
 })
 
 
+def report(output, first_key):
+    """The JSON object in a tool's output that starts with `first_key`. Text before and after it is ignored."""
+    start = re.search(r'\{\s*"' + first_key + '"', output)
+    if start:
+        try:
+            return json.JSONDecoder().raw_decode(output[start.start():])[0]
+        except ValueError:
+            pass
+    raise AssertionError(f"no complete JSON report in the tool output\n{output[-2000:]}")
+
+
 def arkitect_pairs(output):
-    """Counts of (class, rule id) over every violation in `phparkitect check --format=json`, whose JSON follows a banner."""
-    start = re.search(r'\{\s*"totalViolations"', output).start()
-    details = json.loads(output[start:output.rindex("}") + 1])["details"]
-    return collections.Counter((fqcn.rsplit("\\", 1)[-1], re.search(r"because (SYM-\d+):", item["error"]).group(1))
-                               for fqcn, items in details.items() for item in items)
+    """Counts of (class, rule id) over every violation in `phparkitect check --format=json`. A violation without an ID counts under its text."""
+    pairs = collections.Counter()
+    # PHP writes an empty map as [].
+    for fqcn, items in (report(output, "totalViolations")["details"] or {}).items():
+        for item in items:
+            rule = re.search(r"because (SYM-\d+):", item["error"])
+            pairs[fqcn.rsplit("\\", 1)[-1], rule.group(1) if rule else f"no rule ID: {item['error']}"] += 1
+    return pairs
 
 
 def phpstan_pairs(output):
-    """Counts of (class, error identifier) over every error in `phpstan --error-format=json`, whose JSON follows a banner."""
-    files = json.JSONDecoder().raw_decode(output[output.index('{"totals"'):])[0]["files"]
-    return collections.Counter((os.path.basename(path)[:-len(".php")], message["identifier"])
-                               for path, report in files.items() for message in report["messages"])
+    """Counts of (class, error identifier) over every error in `phpstan --error-format=json`. An error without an identifier counts under its text."""
+    found = report(output, "totals")
+    pairs = collections.Counter(("phpstan", f"no identifier: {error}") for error in found["errors"])
+    # PHP writes an empty map as [].
+    for path, in_file in (found["files"] or {}).items():
+        for message in in_file["messages"]:
+            pairs[os.path.basename(path)[:-len(".php")], message.get("identifier") or f"no identifier: {message['message']}"] += 1
+    return pairs
 
 
 def parse_recipe(path):
@@ -74,8 +97,61 @@ def parse_recipe(path):
     return steps
 
 
+class GateReportTest(unittest.TestCase):
+    """The parsers of the two JSON reports and the expected rule IDs. Needs no Docker."""
+
+    def arkitect(self, details, before="PHPArkitect\n", after=""):
+        return arkitect_pairs(before + json.dumps({"totalViolations": 1, "details": details}) + after)
+
+    def phpstan(self, files, errors=(), before="", after=""):
+        return phpstan_pairs(before + json.dumps({"totals": {"errors": 0, "file_errors": 1}, "files": files, "errors": list(errors)}) + after)
+
+    def test_arkitect_counts_rule_ids_per_class(self):
+        item = {"error": "depends on X, but should not because SYM-036: Controllers MUST NOT.", "line": 9}
+        self.assertEqual({("Show", "SYM-036"): 2}, dict(self.arkitect({"Desk\\Show": [item, item]})))
+
+    def test_arkitect_ignores_braces_after_the_report(self):
+        item = {"error": "because SYM-030: No."}
+        self.assertEqual({("Show", "SYM-030"): 1}, dict(self.arkitect({"Desk\\Show": [item]}, after="\nWarning: {closure} }\n")))
+
+    def test_arkitect_shows_a_violation_without_a_rule_id(self):
+        self.assertEqual({("Show", "no rule ID: should be final because we say so"): 1},
+                         dict(self.arkitect({"Desk\\Show": [{"error": "should be final because we say so"}]})))
+
+    def test_arkitect_reads_an_empty_report(self):
+        self.assertEqual({}, dict(self.arkitect([])))
+
+    def test_phpstan_counts_identifiers_per_class(self):
+        message = {"message": "Calling find() is forbidden", "line": 3, "identifier": "kanon.SYM059.1"}
+        self.assertEqual({("Find", "kanon.SYM059.1"): 2},
+                         dict(self.phpstan({"/app/Desk/Find.php": {"errors": 2, "messages": [message, message]}}, before="Note {x}\n", after="\n{y}\n")))
+
+    def test_phpstan_shows_a_message_without_an_identifier(self):
+        self.assertEqual({("Find", "no identifier: Syntax error"): 1},
+                         dict(self.phpstan({"/app/Desk/Find.php": {"errors": 1, "messages": [{"message": "Syntax error", "line": 3}]}})))
+
+    def test_phpstan_shows_errors_outside_any_file(self):
+        self.assertEqual({("phpstan", "no identifier: Child process error"): 1}, dict(self.phpstan([], errors=["Child process error"])))
+
+    def test_phpstan_reads_an_empty_report(self):
+        self.assertEqual({}, dict(self.phpstan([])))
+
+    def test_output_without_a_full_report_is_shown(self):
+        for parse, start in ((arkitect_pairs, '{"totalViolations":1,'), (phpstan_pairs, '{"totals":{},')):
+            for output in ("Fatal error: out of memory", start + " Fatal error: out of memory"):
+                with self.subTest(parse=parse.__name__, output=output), self.assertRaisesRegex(AssertionError, "Fatal error: out of memory"):
+                    parse(output)
+
+    def test_expected_rule_ids_are_the_compiled_ones(self):
+        compiled = {tool: set(ids) for tool, ids, _ in compile_kanon.TARGETS}
+        self.assertEqual({"phparkitect": {rule for _, rule in EXPECTED_ARKITECT},
+                          "phpstan": {re.sub(r"kanon\.SYM(\d+)\.\d+", r"SYM-\1", rule) for _, rule in EXPECTED_PHPSTAN}}, compiled)
+
+
 @unittest.skipUnless(os.environ.get("SYMFONY_TEMPLATE_GATES") == "1", "set SYMFONY_TEMPLATE_GATES=1 to run the Docker gate run")
 class GateRunTest(unittest.TestCase):
+    maxDiff = None  # a finding without a rule ID shows its text in the diff
+
     def run_breaches(self, repo, steps, namespace):
         """The five checks passed, which is the clean control. Adds the breach classes and runs `arkitect` and `phpstan` again."""
         new_repo.copy_tree(BREACHES, os.path.join(repo, namespace, "Health", "Breaches"), {"{{PRODUCT_NAMESPACE}}": namespace})
@@ -91,9 +167,10 @@ class GateRunTest(unittest.TestCase):
         }
         for step, (parse, command, expected) in tools.items():
             r = subprocess.run(container + command, shell=True, cwd=repo, capture_output=True, text=True)
-            reported = parse(r.stdout + r.stderr)
+            output = r.stdout + r.stderr
+            reported = parse(output)
             print(f"{step} reported:\n" + "\n".join(f"  {cls} {rule} x{count}" for (cls, rule), count in sorted(reported.items())))
-            self.assertEqual(dict(expected), dict(reported), f"{step}: expected pairs on the left, reported on the right")
+            self.assertEqual(dict(expected), dict(reported), f"{step}: expected pairs on the left, reported on the right\n{output[-2000:]}")
 
     def run_case(self, name, slug, modules, breaches=False):
         with tempfile.TemporaryDirectory() as tmp:
