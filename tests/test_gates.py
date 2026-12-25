@@ -55,7 +55,7 @@ def arkitect_pairs(output):
 
 def phpstan_pairs(output):
     """Counts of (class, error identifier) over every error in `phpstan --error-format=json`, whose JSON follows a banner."""
-    files = json.loads(output[output.index('{"totals"'):])["files"]
+    files = json.JSONDecoder().raw_decode(output[output.index('{"totals"'):])[0]["files"]
     return collections.Counter((os.path.basename(path)[:-len(".php")], message["identifier"])
                                for path, report in files.items() for message in report["messages"])
 
