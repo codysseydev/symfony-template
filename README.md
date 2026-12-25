@@ -5,6 +5,7 @@ Template repository for the software factory. `scripts/new-repo.py` copies `temp
 ## Prerequisites
 
 - Node 20 or newer on the machine that runs `/preflight`. The Kanon audit step runs `kanon-pr-audit/scripts/findings.mjs` on the host, not in Docker.
+- Node 22.18 or newer for whoever changes this template. `scripts/compile-kanon.py` and its test run the Kanon compiler. Products never run it.
 - python3 for `scripts/sync-rules.py`. The skills hold no Python.
 - A skill with the same name in `~/.claude/skills/` wins over the project copy in `.claude/skills/`. A developer with an older personal copy of `kanon-pr-audit` or `symfony-kanon` runs that one, so remove or update it.
 
