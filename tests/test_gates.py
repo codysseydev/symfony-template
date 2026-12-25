@@ -2,17 +2,62 @@
 Symfony, and after Tests, then run the whole .factory/recipe.yml (setup, five checks, teardown) on each.
 
 Needs Docker and about a minute per repository, so it only runs when SYMFONY_TEMPLATE_GATES=1:
-    SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v"""
-import os, re, subprocess, sys, tempfile, time, unittest
+    SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
+
+The first repository also gets the classes of tests/kanon-breaches/ after its five checks passed. The `arkitect`
+and `phpstan` checks must then fail, and the rule IDs they report per class must be exactly the expected ones."""
+import collections, importlib.util, json, os, re, subprocess, sys, tempfile, time, unittest
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SCRIPT = os.path.join(REPO, "scripts", "new-repo.py")
+BREACHES = os.path.join(REPO, "tests", "kanon-breaches")
+
+spec = importlib.util.spec_from_file_location("new_repo", SCRIPT)
+new_repo = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(new_repo)
 
 CASES = [
     ("Aardvark Works", "aardvark-works", "Clients,Packs"),
     ("Session Pack Tracker", "session-pack-tracker", "Clients,Packs,Bookings"),
     ("Zebra Desk", "zebra-desk", "Tickets,Agents"),
 ]
+
+
+EXPECTED_ARKITECT = collections.Counter({
+    ("NotifyingEntity", "SYM-018"): 1,
+    ("AbstractBasedController", "SYM-030"): 1,
+    ("EntityManagerController", "SYM-036"): 1,
+    ("LookupHeartbeatRepository", "SYM-083"): 1,
+})
+EXPECTED_PHPSTAN = collections.Counter({
+    ("FindHeartbeatHandler", "kanon.SYM059.1"): 2,
+    # Response twice (positional, named) and JsonResponse four times: it extends Response and both constructors are listed.
+    ("ForbiddenResponseController", "kanon.SYM060.1"): 6,
+    ("HeartbeatScanner", "kanon.SYM096.1"): 1,
+    ("EagerAssociations", "kanon.SYM098.1"): 1,
+    ("EagerAssociations", "kanon.SYM098.2"): 1,
+    ("EagerAssociations", "kanon.SYM098.3"): 1,
+    ("EagerAssociations", "kanon.SYM098.4"): 1,
+    ("PositionalEagerAssociation", "kanon.SYM098.1"): 1,
+    ("PositionalEagerAssociation", "kanon.SYM098.2"): 1,
+    ("PositionalEagerAssociation", "kanon.SYM098.3"): 1,
+    ("PositionalEagerAssociation", "kanon.SYM098.4"): 1,
+})
+
+
+def arkitect_pairs(output):
+    """Counts of (class, rule id) over every violation in `phparkitect check --format=json`, whose JSON follows a banner."""
+    start = re.search(r'\{\s*"totalViolations"', output).start()
+    details = json.loads(output[start:output.rindex("}") + 1])["details"]
+    return collections.Counter((fqcn.rsplit("\\", 1)[-1], re.search(r"because (SYM-\d+):", item["error"]).group(1))
+                               for fqcn, items in details.items() for item in items)
+
+
+def phpstan_pairs(output):
+    """Counts of (class, error identifier) over every error in `phpstan --error-format=json`, whose JSON follows a banner."""
+    files = json.loads(output[output.index('{"totals"'):])["files"]
+    return collections.Counter((os.path.basename(path)[:-len(".php")], message["identifier"])
+                               for path, report in files.items() for message in report["messages"])
 
 
 def parse_recipe(path):
@@ -31,7 +76,26 @@ def parse_recipe(path):
 
 @unittest.skipUnless(os.environ.get("SYMFONY_TEMPLATE_GATES") == "1", "set SYMFONY_TEMPLATE_GATES=1 to run the Docker gate run")
 class GateRunTest(unittest.TestCase):
-    def run_case(self, name, slug, modules):
+    def run_breaches(self, repo, steps, namespace):
+        """The five checks passed, which is the clean control. Adds the breach classes and runs `arkitect` and `phpstan` again."""
+        new_repo.copy_tree(BREACHES, os.path.join(repo, namespace, "Health", "Breaches"), {"{{PRODUCT_NAMESPACE}}": namespace})
+        commands = {step: command for section, step, command in steps if section == "checks"}
+        for step in ("arkitect", "phpstan"):
+            r = subprocess.run(commands[step], shell=True, cwd=repo, capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0, f"{step} passed with the breach classes\n{(r.stdout + r.stderr)[-2000:]}")
+        # The recipe commands are composer scripts. The JSON runs call the same tools in the same container.
+        container = commands["arkitect"][:commands["arkitect"].rindex("composer ")]
+        tools = {
+            "arkitect": (arkitect_pairs, "vendor/bin/phparkitect check --format=json", EXPECTED_ARKITECT),
+            "phpstan": (phpstan_pairs, "vendor/bin/phpstan analyse --memory-limit=2G --no-progress --error-format=json", EXPECTED_PHPSTAN),
+        }
+        for step, (parse, command, expected) in tools.items():
+            r = subprocess.run(container + command, shell=True, cwd=repo, capture_output=True, text=True)
+            reported = parse(r.stdout + r.stderr)
+            print(f"{step} reported:\n" + "\n".join(f"  {cls} {rule} x{count}" for (cls, rule), count in sorted(reported.items())))
+            self.assertEqual(dict(expected), dict(reported), f"{step}: expected pairs on the left, reported on the right")
+
+    def run_case(self, name, slug, modules, breaches=False):
         with tempfile.TemporaryDirectory() as tmp:
             repo = os.path.join(tmp, slug)
             cmd = [sys.executable, SCRIPT, "--name", name, "--slug", slug, "--pitch", "Template self-test.", "--target", repo]
@@ -40,8 +104,9 @@ class GateRunTest(unittest.TestCase):
             made = subprocess.run(cmd, capture_output=True, text=True)
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
             failures, table = [], []
+            steps = parse_recipe(os.path.join(repo, ".factory", "recipe.yml"))
             try:
-                for section, step, command in parse_recipe(os.path.join(repo, ".factory", "recipe.yml")):
+                for section, step, command in steps:
                     if section == "teardown":
                         continue
                     start = time.time()
@@ -51,6 +116,8 @@ class GateRunTest(unittest.TestCase):
                         failures.append(f"{section}/{step}\n{(r.stdout + r.stderr)[-2000:]}")
                         if section == "setup":
                             break
+                if breaches and not failures:
+                    self.run_breaches(repo, steps, new_repo.studly(name))
             finally:
                 for section, step, command in parse_recipe(os.path.join(repo, ".factory", "recipe.yml")):
                     if section == "teardown":
@@ -61,7 +128,7 @@ class GateRunTest(unittest.TestCase):
             self.assertEqual(failures, [], "\n".join(failures))
 
     def test_aardvark_works_namespace_sorts_before_doctrine(self):
-        self.run_case(*CASES[0])
+        self.run_case(*CASES[0], breaches=True)
 
     def test_session_pack_tracker_namespace_sorts_between_framework_and_symfony(self):
         self.run_case(*CASES[1])
