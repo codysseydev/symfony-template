@@ -6,9 +6,9 @@
 
 Exit codes:
     0    both files are current, or were written
-    1    a file is missing or differs, or a rule does not compile
-    2    the check could not run: node or git is missing, the Node version is not supported, or the pinned
-         commit or its `kanon` folder cannot be read
+    1    a file is missing or differs, or the compiler reports a problem, such as a rule that does not compile
+    2    the check could not run: node or git is missing, the pinned commit or its `kanon` folder cannot be
+         read, the compiler ends without a result, or any unexpected error
 
 TARGETS below decides which rule IDs go into which file. template/phparkitect.php and template/phpstan.neon
 include the files by name, and tests/test_gates.py expects the same rule IDs. The compiler is
@@ -21,7 +21,7 @@ Source of the commit, first match wins:
     Kanon source repository), then a shallow fetch into template/.cache/codyssey-skills (needs network).
 
 The products do not run this script: they carry the two generated files and need neither node nor a checkout."""
-import argparse, importlib.util, io, json, os, shutil, subprocess, sys, tarfile, tempfile
+import argparse, importlib.util, io, json, os, re, shutil, subprocess, sys, tarfile, tempfile
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 TEMPLATE = os.path.join(REPO, "template")
@@ -45,6 +45,12 @@ def cannot_run(message):
 
 def one_line(stderr):
     return " ".join(stderr.split())
+
+
+def compiler_reason(stderr):
+    """The error line of a Node crash without its stack trace, otherwise the first line."""
+    found = re.search(r"^\w*Error\b.*", stderr, re.M) or re.search(r"\S.*", stderr)
+    return one_line(found.group()).rstrip(".") if found else "nothing on stderr"
 
 
 def source_repo(given, pin):
@@ -72,11 +78,7 @@ def export_kanon(repo, pin, dest):
         tar.extractall(dest, **options)
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--check", action="store_true", help="write nothing, exit 1 when a generated file is not current")
-    ap.add_argument("--skills", help="path to a git checkout of the Kanon source repository")
-    args = ap.parse_args(argv)
+def compile_files(args):
     if not shutil.which("node"):
         return cannot_run(f"node is not installed. The Kanon compiler needs {NODE}.")
     if not shutil.which("git"):
@@ -101,12 +103,24 @@ def main(argv=None):
             if args.check:
                 cmd.append("--check")
             run = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True)
-            if run.returncode not in (0, 1):
-                return cannot_run(f"The Kanon compiler could not run (exit {run.returncode}). It needs {NODE}. {one_line(run.stderr)}")
+            if run.returncode not in (0, 1) or not run.stdout.strip():
+                return cannot_run(f"The Kanon compiler gave no result (exit {run.returncode}): {compiler_reason(run.stderr)}. "
+                                  f"It needs {NODE}.")
             print(run.stdout, end="")
             print(run.stderr, end="", file=sys.stderr)
             status |= run.returncode
     return status
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="write nothing, exit 1 when a generated file is not current")
+    ap.add_argument("--skills", help="path to a git checkout of the Kanon source repository")
+    args = ap.parse_args(argv)
+    try:
+        return compile_files(args)
+    except Exception as e:
+        return cannot_run(f"{type(e).__name__}: {one_line(str(e))}")
 
 
 if __name__ == "__main__":

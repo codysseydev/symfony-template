@@ -29,6 +29,14 @@ def read(path):
         return f.read()
 
 
+def source_answers():
+    try:
+        return subprocess.run(["git", "ls-remote", sync_rules.SKILLS_URL, "HEAD"], capture_output=True, timeout=30).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
+
+
+@mock.patch.dict(os.environ, {"GIT_TERMINAL_PROMPT": "0"})
 def pinned_checkout():
     """Returns (checkout with the pinned commit, None), or (None, why to skip). Raises when the source repository answers but lacks the commit."""
     if not shutil.which("node"):
@@ -42,19 +50,17 @@ def pinned_checkout():
             sync_rules.fetch(pin)
         except subprocess.CalledProcessError as e:
             reason = f"cannot fetch the pinned commit {pin[:12]}: {e.stderr.decode('utf-8', 'replace').strip()}"
-            probe = subprocess.run(["git", "ls-remote", sync_rules.SKILLS_URL, "HEAD"], capture_output=True,
-                                   env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
-            if probe.returncode == 0:
+            if source_answers():
                 raise AssertionError(f"{sync_rules.SKILLS_URL} answers, but {reason}")
             return None, reason
     return sync_rules.CACHE, None
 
 
-def check(template, checkout):
+def compile_in(template, checkout, *flags):
     out, err = io.StringIO(), io.StringIO()
     with mock.patch.object(compile_kanon, "TEMPLATE", template), \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = compile_kanon.main(["--check", "--skills", checkout])
+        code = compile_kanon.main([*flags, "--skills", checkout])
     return code, out.getvalue() + err.getvalue()
 
 
@@ -78,7 +84,7 @@ class KanonChecksTest(unittest.TestCase):
                 with open(edited, "ab") as f:
                     f.write(b"# edited\n")
                 before = {n: read(os.path.join(tmp, n)) for n in FILES}
-                code, output = check(tmp, self.checkout)
+                code, output = compile_in(tmp, self.checkout, "--check")
                 self.assertEqual(1, code, output)
                 self.assertIn(f"{name} is not current", output)
                 self.assertEqual(before, {n: read(os.path.join(tmp, n)) for n in FILES})
@@ -86,10 +92,21 @@ class KanonChecksTest(unittest.TestCase):
     def test_3_a_missing_copy_fails_and_is_not_created(self):
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copy(os.path.join(TEMPLATE, FILES[0]), tmp)
-            code, output = check(tmp, self.checkout)
+            code, output = compile_in(tmp, self.checkout, "--check")
             self.assertEqual(1, code, output)
             self.assertIn(f"{FILES[1]} does not exist", output)
             self.assertFalse(os.path.exists(os.path.join(tmp, FILES[1])))
+
+    def test_4_without_check_an_edited_copy_is_written_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in FILES:
+                shutil.copy(os.path.join(TEMPLATE, name), tmp)
+            with open(os.path.join(tmp, FILES[0]), "ab") as f:
+                f.write(b"// edited\n")
+            code, output = compile_in(tmp, self.checkout)
+            self.assertEqual(0, code, output)
+            for name in FILES:
+                self.assertEqual(read(os.path.join(TEMPLATE, name)), read(os.path.join(tmp, name)), name)
 
 
 class KanonProductTest(unittest.TestCase):
@@ -104,8 +121,8 @@ class KanonProductTest(unittest.TestCase):
                 self.assertEqual(read(os.path.join(TEMPLATE, name)), read(os.path.join(product, name)), name)
 
 
-class KanonCannotRunTest(unittest.TestCase):
-    """Exit code 2 for every reason the check cannot run. A stub stands in for node, so no node, pin or network is needed."""
+class StubTestCase(unittest.TestCase):
+    """Has no tests. Stubs stand in for the commands on PATH, so no node, pin or network is needed."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -119,8 +136,8 @@ class KanonCannotRunTest(unittest.TestCase):
             f.write(f"#!/bin/sh\n{body}\n")
         os.chmod(path, 0o755)
 
-    def stubs(self):
-        self.stub("node", "echo unsupported >&2; exit 2")
+    def stubs(self, node="echo unsupported >&2; exit 2"):
+        self.stub("node", node)
         self.stub("git", f'exec "{shutil.which("git")}" "$@"')
 
     def source(self, *files):
@@ -133,6 +150,10 @@ class KanonCannotRunTest(unittest.TestCase):
         sync_rules.git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
                        "commit", "--quiet", "--allow-empty", "--message", "Source", cwd=repo)
         return repo, sync_rules.git("rev-parse", "HEAD", cwd=repo).decode().strip()
+
+
+class KanonCannotRunTest(StubTestCase):
+    """Exit code 2 for every reason the check cannot run."""
 
     def assert_cannot_run(self, expected, *args, pin="0" * 40):
         """Runs --check with only the stubs on PATH. Expects exit 2 and one line on stderr that has `expected`."""
@@ -171,7 +192,72 @@ class KanonCannotRunTest(unittest.TestCase):
     def test_6_compiler_cannot_run(self):
         self.stubs()
         repo, pin = self.source("kanon/other.txt")
-        self.assert_cannot_run("The Kanon compiler could not run (exit 2). It needs Node 22.18 or newer on the 22 line, or 24.2 or newer. unsupported", "--skills", repo, pin=pin)
+        self.assert_cannot_run("The Kanon compiler gave no result (exit 2): unsupported. "
+                               "It needs Node 22.18 or newer on the 22 line, or 24.2 or newer.", "--skills", repo, pin=pin)
+
+    def test_7_compiler_crashes(self):
+        self.stubs("printf '%s\\n' 'node:internal/modules:1' '  throw err;' '' 'Error: Cannot find module' '    at load (node:1:2)' >&2; exit 1")
+        repo, pin = self.source("kanon/other.txt")
+        self.assert_cannot_run("The Kanon compiler gave no result (exit 1): Error: Cannot find module. It needs", "--skills", repo, pin=pin)
+
+    def test_8_compiler_prints_nothing(self):
+        self.stubs("exit 0")
+        repo, pin = self.source("kanon/other.txt")
+        self.assert_cannot_run("The Kanon compiler gave no result (exit 0): nothing on stderr. It needs", "--skills", repo, pin=pin)
+
+    def test_9_unexpected_error(self):
+        self.stubs()
+        sync_rules.write_bytes(os.path.join(self.tmp, "file"), b"")
+        with mock.patch.object(sync_rules, "CACHE", os.path.join(self.tmp, "file", "cache")):
+            self.assert_cannot_run("NotADirectoryError: ")
+
+
+class PinnedCheckoutTest(StubTestCase):
+    """When KanonChecksTest skips and when it fails."""
+
+    def pinned_checkout(self, url):
+        with mock.patch.dict(os.environ, {"PATH": self.bin}), \
+                mock.patch.object(sync_rules, "load_manifest", lambda: {"source": {"commit": "1" * 40}}), \
+                mock.patch.object(sync_rules, "CACHE", os.path.join(self.tmp, "cache")), \
+                mock.patch.object(sync_rules, "SKILLS_URL", url):
+            os.environ.pop("KANON_SKILLS_DIR", None)
+            os.environ.pop("GIT_TERMINAL_PROMPT", None)
+            return pinned_checkout()
+
+    def test_1_source_without_the_pinned_commit_fails(self):
+        self.stubs()
+        repo = self.source()[0]
+        with self.assertRaisesRegex(AssertionError, "answers, but cannot fetch the pinned commit"):
+            self.pinned_checkout(repo)
+
+    def test_2_unreachable_source_skips(self):
+        self.stubs()
+        checkout, reason = self.pinned_checkout(os.path.join(self.tmp, "nowhere"))
+        self.assertIsNone(checkout)
+        self.assertIn("cannot fetch the pinned commit", reason)
+
+    def test_3_probe_that_times_out_skips(self):
+        self.stubs()
+        repo, run = self.source()[0], subprocess.run
+
+        def timed_out(cmd, **options):
+            if "ls-remote" in cmd and options.get("timeout"):
+                raise subprocess.TimeoutExpired(cmd, options["timeout"])
+            return run(cmd, **options)
+
+        with mock.patch.object(subprocess, "run", timed_out):
+            checkout, reason = self.pinned_checkout(repo)
+        self.assertIsNone(checkout)
+        self.assertIn("cannot fetch the pinned commit", reason)
+
+    def test_4_git_never_asks_for_a_username(self):
+        log = os.path.join(self.tmp, "log")
+        self.stub("node", "exit 2")
+        self.stub("git", f'echo "$1 $GIT_TERMINAL_PROMPT" >> "{log}"; [ "$1" = init ]')
+        self.pinned_checkout("unused")
+        calls = read(log).decode().splitlines()
+        self.assertIn("fetch 0", calls)
+        self.assertIn("ls-remote 0", calls)
 
 
 if __name__ == "__main__":
