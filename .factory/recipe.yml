@@ -4,7 +4,7 @@ checks:
   - name: unit
     run: python3 -m unittest tests.test_new_repo tests.test_sort_imports
   - name: drift
-    run: python3 -m unittest tests.test_rules_drift
+    run: python3 -m unittest tests.test_rules_drift tests.test_kanon_checks
   - name: gates
     run: SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates
 teardown:
