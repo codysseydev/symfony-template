@@ -9,7 +9,7 @@ The product's decisions, glossary, brief and event model live in the `{{PRODUCT_
 ```
 {{PRODUCT_NAMESPACE}}/
   <Module>/          one bounded context per module
-Framework/           shared infrastructure: the Kernel, the buses, the schedule, no product rules
+Framework/           shared infrastructure: the Kernel, the buses, the schedule, the CORS origin env processor, no product rules
 config/              bundle config and the glue that reads modules.php
 tests/Architecture/  architecture tests (module isolation, class shape, console command naming, exceptions, container access)
 tools/phpstan/       PHPStan extensions
@@ -72,3 +72,9 @@ Tests run with PHPUnit. A test that touches the database carries Foundry's `#[Re
 ## Gates
 
 The checks every change must pass are listed in `.factory/recipe.yml`, and they run in Docker. Run them with `/preflight`.
+
+## Local development with a frontend
+
+Run the frontend on `http://localhost:3000` and the API on `http://localhost:8000`. Both are on the site `localhost`, so `SameSite=Lax` cookies are sent and the frontend can read a host-only `XSRF-TOKEN` cookie. The template sets no session or CSRF cookie yet; this pairing is what cookie auth needs once a product adds it. `config/packages/nelmio_cors.php` allows the one origin in `FRONTEND_URL` (`.env.example`) on `/api/` with credentials. Set it to the frontend's exact origin. `Framework\Cors\FrontendOriginEnvProcessor` throws on `*`, a path or a trailing slash, and an empty value allows no origin. Open the browser at `localhost`, not `127.0.0.1`.
+
+Traefik routes `{{PRODUCT_SLUG}}.test` and `localhost` to the app. The router is `symfony-{{PRODUCT_SLUG}}`, and the dev Traefik reads only containers labelled `product.slug={{PRODUCT_SLUG}}`. A Traefik without that constraint on the same Docker daemon also registers this router and can claim the `localhost` rule, and host port 8000 is published by one stack at a time.

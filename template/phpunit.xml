@@ -40,5 +40,7 @@
         <env name="APP_NAME" value="{{PRODUCT_NAME}}" force="true"/>
         <!-- A throwaway secret for tests only. -->
         <env name="APP_SECRET" value="testing-secret-for-phpunit-only"/>
+        <!-- Differs from .env.example, so the CORS tests prove the variable is read. -->
+        <env name="FRONTEND_URL" value="http://localhost:3999" force="true"/>
     </php>
 </phpunit>
