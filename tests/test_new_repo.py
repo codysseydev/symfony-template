@@ -392,6 +392,19 @@ class NewRepoTest(unittest.TestCase):
         traefik = read(os.path.join(self.repo, ".infrastructure", "conf", "traefik", "dev", "traefik.yml"))
         self.assertIn('constraints: "Label(`product.slug`, `sample-product`)"', traefik)
 
+    def test_25b_dev_stack_publishes_mysql_redis_and_mailpit_on_localhost_only(self):
+        """MySQL (password root), Redis (no password) and Mailpit (no login) are for the developer's own machine,
+        so their host ports bind 127.0.0.1. Port 8000 stays published on every interface so that another device
+        which resolves <slug>.test to this machine can open the app."""
+        self.build()
+        compose = read(os.path.join(self.repo, "docker-compose.dev.yml"))
+        self.assertNotRegex(compose, r"^\s+(published|target):", "use the short port syntax so this test can read it")
+        ports = re.findall(r'^\s+- ["\']?([^"\'\s]*:\d+)["\']?\s*$', compose, re.MULTILINE)
+        self.assertEqual(
+            ["8000:80", "127.0.0.1:8025:8025", "127.0.0.1:${FORWARD_DB_PORT:-3306}:3306",
+             "127.0.0.1:${FORWARD_REDIS_PORT:-6379}:6379"],
+            ports)
+
     def test_26_cors_is_configured_for_one_exact_frontend_origin(self):
         self.build()
         bundles = read(os.path.join(self.repo, "config", "bundles.php"))
