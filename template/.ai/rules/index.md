@@ -10,6 +10,8 @@ The copies are pinned to one commit of the Kanon source repository. `scripts/rul
 
 The same script and pin also copy the Kanon skill folders into `.claude/skills/` (`symfony-kanon`, `kanon-pr-audit`, `core-kanon`, `php-kanon`). `--check` reports a drifted or stray file there, and other skill folders are left alone.
 
+`kanon-phparkitect.php` and `kanon-phpstan.neon` at the repository root are compiled from the commit the template was pinned to when this repository was generated. Moving the pin with `sync-rules.py --update` does not regenerate them. Do not edit them.
+
 | Applies to | Rule file | Governs |
 | --- | --- | --- |
 | {{PRODUCT_NAMESPACE}}/**, Framework/**, tools/** | .ai/rules/php-core.md | Every production PHP class, whatever the framework |

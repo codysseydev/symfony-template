@@ -16,7 +16,7 @@ use Tests\Architecture\ProductModules;
  * Architecture rules enforced by PHPArkitect, run via `composer arkitect`.
  *
  * The module list comes from modules.php through ProductModules. Test folders
- * are not scanned.
+ * are not scanned. kanon-phparkitect.php is generated from the Kanon, do not edit it.
  */
 return static function (Config $config): void {
     $appCode = ClassSet::fromDir(__DIR__ . '/Framework', __DIR__ . '/' . ProductModules::namespace())
@@ -31,5 +31,6 @@ return static function (Config $config): void {
         ...NamingRules::rules(),
         ...ExceptionRules::rules(),
         ...ContainerAccessRules::rules(),
+        ...require __DIR__ . '/kanon-phparkitect.php',
     );
 };

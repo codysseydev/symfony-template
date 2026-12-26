@@ -1,6 +1,9 @@
 includes:
     - vendor/phpstan/phpstan-symfony/extension.neon
     - vendor/phpstan/phpstan-doctrine/extension.neon
+    - vendor/spaze/phpstan-disallowed-calls/extension.neon
+    # Generated from the Kanon, do not edit.
+    - kanon-phpstan.neon
     # Paths come from modules.php (see phpstan.modules.php).
     - phpstan.modules.php
 
