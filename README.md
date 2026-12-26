@@ -90,6 +90,14 @@ SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
 
 `template/composer.lock` is committed so a fresh clone installs the same versions. `new-repo.py` rewrites its `content-hash` for the new package name. After changing `template/composer.json`, run `composer update` in a generated repository and copy its `composer.lock` back.
 
+## Refresh the Docker images
+
+PHP is pinned to an exact release tag of serversideup/php, on both `FROM` lines in `template/Dockerfile`. Keep the version the same on both lines. A release tag is never rebuilt. The pin is there because the tag without a version can move to a new major version of the base image without a commit here. It also means security fixes arrive only when someone moves the tag here, and existing products move their own copy.
+
+Traefik and Mailpit are pinned to a minor version and get its patch releases on the next pull. `mysql:8.4` and `redis:8` follow their minor and major lines.
+
+After moving a tag, run the gate run and start the dev stack of a generated product.
+
 ## Rule copies
 
 The files in `template/.ai/rules/` (except `index.md`) are copies of the Kanon references in [codysseydev/codyssey-skills](https://github.com/codysseydev/codyssey-skills) under `kanon/`, taken at one pinned commit. Each copy is a `paths:` header plus the source bytes. `template/scripts/rules-manifest.json` holds the pin in its `source.commit` key and lists every copy with its source path, globs and the sha256 of the source. The manifest keeps the `{{PRODUCT_NAMESPACE}}` token in its globs; `new-repo.py` fills it per product, the same way it fills the rule copies.
