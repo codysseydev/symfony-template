@@ -90,13 +90,15 @@ SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
 
 `template/composer.lock` is committed so a fresh clone installs the same versions. `new-repo.py` rewrites its `content-hash` for the new package name. After changing `template/composer.json`, run `composer update` in a generated repository and copy its `composer.lock` back.
 
-## Refresh the Docker images
+## Refresh the Docker images and GitHub Actions
 
 PHP is pinned to an exact release tag of serversideup/php, on both `FROM` lines in `template/Dockerfile`. Keep the version the same on both lines. A release tag is never rebuilt. The pin is there because the tag without a version can move to a new major version of the base image without a commit here. It also means security fixes arrive only when someone moves the tag here, and existing products move their own copy.
 
-Traefik and Mailpit are pinned to a minor version and get its patch releases on the next pull. `mysql:8.4` and `redis:8` follow their minor and major lines.
+Traefik (`template/docker-compose.yml`) and Mailpit (`template/docker-compose.dev.yml`) are pinned to a minor version and get its patch releases on the next pull. `mysql:8.4` and `redis:8` follow their minor and major lines. `mysql:8.4` is named in `template/docker-compose.yml`, `template/docker-compose.factory.yml` and `template/.github/workflows/phpunit.yml`.
 
-After moving a tag, run the gate run and start the dev stack of a generated product.
+The five workflows in `template/.github/workflows/` pin `shivammathur/setup-php` to the commit of a release, with the version in a comment. Move the commit and the comment together in all five. `actions/checkout` and `actions/cache` follow their major version.
+
+After moving an image tag, run the gate run and start the dev stack of a generated product. The gate run uses only the `development-cli` image and MySQL. This repository does not run the workflows.
 
 ## Rule copies
 
