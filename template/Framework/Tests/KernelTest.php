@@ -8,6 +8,7 @@ use Framework\Bus\EventBus;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Routing\Router;
 
 final class KernelTest extends KernelTestCase
 {
@@ -30,6 +31,16 @@ final class KernelTest extends KernelTestCase
 
         self::assertSame('test', $kernel->getEnvironment());
         self::assertFalse($kernel->isDebug());
+    }
+
+    #[Test]
+    public function theRouterThrowsOnABadRouteParameterEvenWithDebugOff(): void
+    {
+        self::bootKernel();
+        $router = self::getContainer()->get('router');
+
+        self::assertInstanceOf(Router::class, $router);
+        self::assertTrue($router->getOption('strict_requirements'));
     }
 
     #[Test]

@@ -37,6 +37,8 @@ return static function (ContainerConfigurator $container): void {
     if ('test' === $container->env()) {
         $container->extension('framework', [
             'test' => true,
+            // phpunit.xml turns debug off, which would skip the route parameter check here too.
+            'router' => ['strict_requirements' => true],
         ]);
     }
 };
