@@ -10,6 +10,8 @@ return static function (ContainerConfigurator $container): void {
         'http_method_override' => false,
         'handle_all_throwables' => true,
         'php_errors' => ['log' => true],
+        // Routes scheduled messages through the messenger routing config. Default in Symfony 9.0.
+        'scheduler' => ['use_messenger_routing' => true],
         'messenger' => [
             // Three buses. Handlers and listeners pick one with #[AsMessageHandler(bus: ...)].
             // The default middleware stays enabled on all of them: it holds

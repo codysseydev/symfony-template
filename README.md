@@ -1,6 +1,6 @@
 # Symfony template
 
-Template repository for the software factory. `scripts/new-repo.py` copies `template/` into a new product repository: PHP 8.5, Symfony 8.1, modules as root namespaces (no `src/` folder), two sample slices, and five gates that run in Docker.
+Template repository for the software factory. `scripts/new-repo.py` copies `template/` into a new product repository: PHP 8.5, Symfony 8.2, modules as root namespaces (no `src/` folder), two sample slices, and five gates that run in Docker.
 
 ## Prerequisites
 

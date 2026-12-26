@@ -23,6 +23,16 @@ final class KernelTest extends KernelTestCase
     }
 
     #[Test]
+    public function theKernelRunsInTheTestEnvironmentWhateverTheShellExports(): void
+    {
+        // KernelTestCase reads $_SERVER before $_ENV, so phpunit.xml sets these with <server>.
+        $kernel = self::bootKernel();
+
+        self::assertSame('test', $kernel->getEnvironment());
+        self::assertFalse($kernel->isDebug());
+    }
+
+    #[Test]
     public function anEventWithNoListenerIsAccepted(): void
     {
         $eventBus = self::getContainer()->get(EventBus::class);
