@@ -34,7 +34,8 @@ Notes that hold for any recipe:
   code.
 - The static analysis check runs at level max with zero errors. Keep it there. Add
   no new ignore annotation without a stated reason. It reads the compiled dev
-  container, so `composer phpstan` warms the cache first.
+  container, so `composer phpstan` warms the cache first. Then it runs
+  `lint:container`, which fails when a service gets an argument of the wrong type.
 - Rector runs with `--dry-run`. If it reports a change, apply it with
   `vendor/bin/rector process`, then re-run the coding-standard check, because the
   two must agree.

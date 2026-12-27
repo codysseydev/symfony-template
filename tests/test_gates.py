@@ -5,13 +5,15 @@ Needs Docker and about a minute per repository, so it only runs when SYMFONY_TEM
     SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
 Without it only GateReportTest runs, which needs no Docker.
 
-The first repository also gets the classes of tests/kanon-breaches/ after its five checks passed. The `arkitect`
+After its five checks passed, the first repository gets the class of tests/wiring-fault/, and `phpstan` must fail on
+`lint:container`. Then that class goes and the classes of tests/kanon-breaches/ come in. The `arkitect`
 and `phpstan` checks must then fail, and the rule IDs they report per class must be exactly the expected ones."""
-import collections, importlib.util, json, os, re, subprocess, sys, tempfile, time, unittest
+import collections, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SCRIPT = os.path.join(REPO, "scripts", "new-repo.py")
 BREACHES = os.path.join(REPO, "tests", "kanon-breaches")
+WIRING_FAULT = os.path.join(REPO, "tests", "wiring-fault")
 
 spec = importlib.util.spec_from_file_location("new_repo", SCRIPT)
 new_repo = importlib.util.module_from_spec(spec)
@@ -165,6 +167,18 @@ class GateReportTest(unittest.TestCase):
 class GateRunTest(unittest.TestCase):
     maxDiff = None  # a finding without a rule ID shows its text in the diff
 
+    def run_wiring_fault(self, repo, steps, namespace):
+        """Adds a listener that gets a service of the wrong type. The container compiles, so only `lint:container` reports it."""
+        folder = os.path.join(repo, namespace, "Health", "WiringFault")
+        new_repo.copy_tree(WIRING_FAULT, folder, {"{{PRODUCT_NAMESPACE}}": namespace})
+        command = next(command for section, step, command in steps if (section, step) == ("checks", "phpstan"))
+        r = subprocess.run(command, shell=True, cwd=repo, capture_output=True, text=True)
+        shutil.rmtree(folder)
+        output = r.stdout + r.stderr
+        self.assertNotEqual(r.returncode, 0, f"phpstan passed with the wiring fault\n{output[-2000:]}")
+        self.assertIn('Cache for the "dev" environment (debug=true) was successfully warmed.', output)
+        self.assertRegex(output, r"Invalid definition for service[\s\S]*MiswiredListener::__construct\(\)")
+
     def run_breaches(self, repo, steps, namespace):
         """The five checks passed, which is the clean control. Adds the breach classes and runs `arkitect` and `phpstan` again."""
         new_repo.copy_tree(BREACHES, os.path.join(repo, namespace, "Health", "Breaches"), {"{{PRODUCT_NAMESPACE}}": namespace})
@@ -207,6 +221,7 @@ class GateRunTest(unittest.TestCase):
                         if section == "setup":
                             break
                 if breaches and not failures:
+                    self.run_wiring_fault(repo, steps, new_repo.studly(name))
                     self.run_breaches(repo, steps, new_repo.studly(name))
             finally:
                 for section, step, command in parse_recipe(os.path.join(repo, ".factory", "recipe.yml")):
