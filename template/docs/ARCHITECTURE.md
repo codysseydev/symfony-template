@@ -67,7 +67,7 @@ A listener that throws cannot undo the command, because the command has already 
 
 ## Failed messages
 
-A message on the `async` transport that fails is tried three more times. If it still fails, it goes to the `failed` transport (`failure_transport` in `config/packages/framework.php`), which is the MySQL table `messenger_messages`. The table comes from `Framework/Migrations/`, not from Messenger's automatic setup, so run the migrations before the worker starts.
+A message on the `async` transport that fails is tried three more times, or not at all when the handler throws an `UnrecoverableMessageHandlingException`. If it still fails, it goes to the `failed` transport (`failure_transport` in `config/packages/framework.php`), which is the MySQL table `messenger_messages`. The table comes from `Framework/Migrations/`, not from Messenger's automatic setup, so run the migrations before the worker starts.
 
 ```
 php bin/console messenger:failed:show                             # list the failed messages with their ids
@@ -79,6 +79,8 @@ php bin/console messenger:failed:remove <id>                      # delete it wi
 Fix the cause before you retry. The `queue` container (`messenger:consume async`) must be running, because it handles the message. If the message fails again, it comes back to `failed` under a new id, any number of times.
 
 Do not leave out `--redispatch`. Without it the command handles the message itself, and a failure can delete the message for good while the command still prints "All done!". That happens at once when the handler throws an `UnrecoverableMessageHandlingException`, and on the fourth failed retry for any other exception.
+
+Do not run `messenger:consume failed` either, although the retry command suggests it. It deletes a message that keeps failing within seconds.
 
 Only `async` uses the failure transport. A message that fails in the `scheduler` container is not kept, unless its class is routed to `async`.
 

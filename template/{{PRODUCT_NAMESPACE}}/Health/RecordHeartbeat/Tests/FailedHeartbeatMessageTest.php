@@ -13,13 +13,13 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineTransport;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
-use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /**
@@ -124,7 +124,7 @@ final class FailedHeartbeatMessageTest extends KernelTestCase
     private function failedMessages(): array
     {
         $transport = self::getContainer()->get('messenger.transport.failed');
-        self::assertInstanceOf(ListableReceiverInterface::class, $transport);
+        self::assertInstanceOf(DoctrineTransport::class, $transport);
 
         return iterator_to_array($transport->all(), false);
     }
