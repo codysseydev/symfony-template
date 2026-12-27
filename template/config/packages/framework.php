@@ -27,9 +27,13 @@ return static function (ContainerConfigurator $container): void {
                     'default_middleware' => ['enabled' => true, 'allow_no_handlers' => true],
                 ],
             ],
-            // Messages routed here run in the `queue` container (messenger:consume async).
+            // A message that still fails after its retries goes to `failed`. Without it the message is dropped.
+            'failure_transport' => 'failed',
             'transports' => [
+                // Messages routed here run in the `queue` container (messenger:consume async).
                 'async' => ['dsn' => '%env(MESSENGER_TRANSPORT_DSN)%'],
+                // Table messenger_messages, created by Framework/Migrations.
+                'failed' => ['dsn' => 'doctrine://default?queue_name=failed&auto_setup=0'],
             ],
         ],
     ]);

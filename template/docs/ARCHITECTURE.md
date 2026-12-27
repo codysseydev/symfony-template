@@ -9,13 +9,13 @@ The product's decisions, glossary, brief and event model live in the `{{PRODUCT_
 ```
 {{PRODUCT_NAMESPACE}}/
   <Module>/          one bounded context per module
-Framework/           shared infrastructure: the Kernel, the buses, the schedule, the CORS origin env processor, no product rules
+Framework/           shared infrastructure: the Kernel, the buses, the schedule, the CORS origin env processor, the failure table migration, no product rules
 config/              bundle config and the glue that reads modules.php
 tests/Architecture/  architecture tests (module isolation, class shape, console command naming, exceptions, container access)
 tools/phpstan/       PHPStan extensions
 ```
 
-There is no `src/` folder. A module's namespace is `{{PRODUCT_NAMESPACE}}\<Module>` and mirrors its directory path. Migrations live in each module.
+There is no `src/` folder. A module's namespace is `{{PRODUCT_NAMESPACE}}\<Module>` and mirrors its directory path. Migrations live in each module. The one exception is the Messenger failure table in `Framework/Migrations/`.
 
 ## Modules
 
@@ -64,6 +64,21 @@ There are three buses, each behind a class in `Framework\Bus`:
 A handler or listener declares its bus with `#[AsMessageHandler(bus: 'command.bus')]`, `#[AsMessageHandler(bus: 'query.bus')]` or `#[AsMessageHandler(bus: 'event.bus')]`. Product classes depend on the three bus classes, never on `MessageBusInterface`.
 
 A listener that throws cannot undo the command, because the command has already committed. The caller of `CommandBus::dispatch()` gets a `DelayedMessageHandlingException`. `event.bus` opens no transaction, so a listener that changes state dispatches a command.
+
+## Failed messages
+
+A message on the `async` transport that fails is tried three more times. If it still fails, it goes to the `failed` transport (`failure_transport` in `config/packages/framework.php`), which is the MySQL table `messenger_messages`. The table comes from `Framework/Migrations/`, not from Messenger's automatic setup, so run the migrations before the worker starts.
+
+```
+php bin/console messenger:failed:show                # list the failed messages with their ids
+php bin/console messenger:failed:show <id> -vv       # one message with its error and stack trace
+php bin/console messenger:failed:retry <id> --force  # handle it again, in this command
+php bin/console messenger:failed:remove <id>         # delete it without handling it
+```
+
+Fix the cause before you retry. A retry that fails puts the message back under a new id a few seconds later, and the fourth failed retry deletes it for good.
+
+Only `async` uses the failure transport. A message that fails in the `scheduler` container is not kept, unless its class is routed to `async`.
 
 ## Tests
 
