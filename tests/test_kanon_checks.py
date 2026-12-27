@@ -12,7 +12,7 @@ from unittest import mock
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 TEMPLATE = os.path.join(REPO, "template")
 COMPILE = os.path.join(REPO, "scripts", "compile-kanon.py")
-FILES = ("kanon-phparkitect.php", "kanon-phpstan.neon")
+FILES = ("kanon-phparkitect.php", "kanon-phpstan.neon", "kanon-phpstan-rules.php")
 
 spec = importlib.util.spec_from_file_location("compile_kanon", COMPILE)
 compile_kanon = importlib.util.module_from_spec(spec)
