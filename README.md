@@ -60,7 +60,7 @@ Folder and file names may carry tokens. `module-template/` is the stub for one `
 - `scripts/sync-rules.py` and `scripts/rules-manifest.json`: the product's own copy of the rule sync, run as `python3 scripts/sync-rules.py [--check | --update]`.
 - Kanon skills in `.claude/skills/`: `symfony-kanon`, `kanon-pr-audit`, `core-kanon` and `php-kanon`, synced from the same pin as the rules. `/preflight` runs `/kanon-pr-audit` after the gates.
 - `.ai/kanon.yml`: `mode: canon-first`, read by `kanon-pr-audit`.
-- `kanon-phparkitect.php`, `kanon-phpstan.neon` and `kanon-phpstan-rules.php`: 19 Kanon rules compiled into the product's own gates. `phparkitect.php` includes the first (SYM-011, SYM-018, SYM-020, SYM-030, SYM-036, SYM-058, SYM-064, SYM-083, SYM-089) and `phpstan.neon` includes the second after `spaze/phpstan-disallowed-calls` (PHP-002, SYM-016, SYM-017, SYM-023, SYM-034, SYM-039, SYM-059, SYM-060, SYM-096, SYM-098). The third file holds the PHPStan rule classes that the neon registers. SYM-023 reads the parameter `event_class_names`, set to `*Event` in `PARAMS` of `scripts/compile-kanon.py`, the suffix `ClassShapeRules` uses for domain events. Route names follow SYM-034: `{module}.{resource}.{action}`, for example `health.status.show`. They are generated, so do not edit them. Running them needs neither Node nor a checkout of the Kanon source. In a handler, SYM-059 reports only `EntityRepository::find()`: it misses `EntityManagerInterface::find()`, and `find()` on a class that extends `ServiceEntityRepository`, which overrides it (SYM-083 reports such a `*Repository` class).
+- `kanon-phparkitect.php`, `kanon-phpstan.neon` and `kanon-phpstan-rules.php`: 18 Kanon rules compiled into the product's own gates. `phparkitect.php` includes the first (SYM-011, SYM-018, SYM-020, SYM-030, SYM-036, SYM-064, SYM-083, SYM-089) and `phpstan.neon` includes the second after `spaze/phpstan-disallowed-calls` (PHP-002, SYM-016, SYM-017, SYM-023, SYM-034, SYM-039, SYM-059, SYM-060, SYM-096, SYM-098). The third file holds the PHPStan rule classes that the neon registers. SYM-023 reads the parameter `event_class_names`, set to `*Event` in `PARAMS` of `scripts/compile-kanon.py`, the suffix `ClassShapeRules` uses for domain events. Route names follow SYM-034: `{module}.{resource}.{action}`, for example `health.status.show`. They are generated, so do not edit them. Running them needs neither Node nor a checkout of the Kanon source. In a handler, SYM-059 reports only `EntityRepository::find()`: it misses `EntityManagerInterface::find()`, and `find()` on a class that extends `ServiceEntityRepository`, which overrides it (SYM-083 reports such a `*Repository` class).
 
 ## Frontend and CORS
 
@@ -133,11 +133,15 @@ Verified Kanon checks for the Symfony stack that stay out, and why:
 | SYM-032 | Reports a controller with `#[AsController]`, which is valid, and repeats SYM-030. |
 | SYM-057 | `ExceptionRules` already requires an HTTP status on domain exceptions. |
 | SYM-067 | Reports `#[ORM\Entity(repositoryClass: ...)]`, which is valid. SYM-064 covers the `EntityManagerInterface` half. |
+| SYM-058 | Reports every `*Handler` that uses `Security`, including a correct `LoginSuccessHandler implements AuthenticationSuccessHandlerInterface`. |
+| SYM-023 (PHPArkitect part) | Final and readonly for events, which `ClassShapeRules` already enforces. The PHPStan part is on. |
 | SYM-112, SYM-111, SYM-116, SYM-122 | Target test classes, which PHPArkitect and PHPStan exclude. |
 | SYM-021, SYM-027, SYM-035, SYM-069, SYM-076, SYM-085, SYM-100, SYM-101, SYM-103, SYM-105, SYM-106 | Need parameters that name the product's own entities, SDK namespaces, modules or applications. |
 | PHP-012, PHP-016, PHP-018, PHP-022, PHP-030 | Catalog status `candidate`, so `kanon-compile` does not write them. |
 
-SYM-020 and SYM-058 match interfaces from `symfony/mailer` and `symfony/security-bundle`. The template does not require the mailer, so the gate test declares a stand-in interface with that name.
+SYM-020 matches an interface of `symfony/mailer`. The template does not require the mailer, so the gate test declares a stand-in interface with that name.
+
+SYM-011 reports a class whose namespace ends in `Controller`, `Request`, `Resource`, `Enum`, `Event`, `Entity`, `Repository`, `Message` or `Dto`. That includes a module or a folder with such a name, for example `Orders\Event\Venue` or a module called `Event`. Rename the folder or module (`Orders\Venues\Venue`), or keep the class in the slice folder.
 
 
 If a source file is missing at the new commit, `--update` reports it, changes nothing and exits 1.

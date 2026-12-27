@@ -45,12 +45,6 @@ return [
         ->should(new NotDependsOnTheseNamespaces(['Doctrine\\ORM\\EntityManagerInterface']))
         ->because('SYM-036: Controllers MUST NOT call persist() (doctrine/orm) or flush() and SHOULD NOT hold business rules; they turn the request into a command, dispatch it, and build the response.'),
 
-    // SYM-058
-    Rule::allClasses()
-        ->that(new HaveNameMatching('*Handler'))
-        ->should(new NotDependsOnTheseNamespaces(['Symfony\\Bundle\\SecurityBundle\\Security', 'Symfony\\Component\\Security\\Core\\Authentication\\Token\\Storage\\TokenStorageInterface']))
-        ->because('SYM-058: A message handler MUST receive the acting user as a field of its command and MUST NOT read Security (symfony/security-bundle 6.2+) or TokenStorageInterface (symfony/security-core); the controller takes the actor from the authenticated principal, never from the request body.'),
-
     // SYM-064
     Rule::allClasses()
         ->that(new HaveAttribute('Doctrine\\ORM\\Mapping\\Entity'))

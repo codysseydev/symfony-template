@@ -1,4 +1,4 @@
-"""The two generated Kanon check files in template/ must be current with the commit pinned in the manifest.
+"""The three generated Kanon check files in template/ must be current with the commit pinned in the manifest.
 
 KanonChecksTest runs scripts/compile-kanon.py. It needs node, and the pinned commit: from the checkout named by
 KANON_SKILLS_DIR when it has the commit, otherwise fetched once into template/.cache/codyssey-skills (needs network).
@@ -6,7 +6,7 @@ It skips, with the reason, only when node is missing or the source repository ca
 repository that answers but lacks the pinned commit is a failure. The other classes need neither.
     python3 -m unittest tests.test_kanon_checks -v
     KANON_SKILLS_DIR=/path/to/codyssey-skills python3 -m unittest tests.test_kanon_checks -v"""
-import contextlib, importlib.util, io, os, shutil, subprocess, sys, tempfile, unittest
+import contextlib, importlib.util, io, os, re, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -258,6 +258,32 @@ class PinnedCheckoutTest(StubTestCase):
         calls = read(log).decode().splitlines()
         self.assertIn("fetch 0", calls)
         self.assertIn("ls-remote 0", calls)
+
+
+class RouteNamesTest(unittest.TestCase):
+    """SYM-034 wants {module}.{resource}.{action}. The names that the template and its skills show must pass it,
+    or a product that copies an example breaks the gate. Needs no Node."""
+
+    NAME = re.compile(r"""#\[Route\([^\n]*?name:\s*['"]([^'"]+)['"]""")
+
+    def names(self):
+        found = []
+        for folder in ("template", "module-template"):
+            for root, dirs, files in os.walk(os.path.join(REPO, folder)):
+                dirs[:] = [d for d in dirs if d not in ("vendor", ".cache", "var", "node_modules")]
+                for name in files:
+                    if name.endswith((".php", ".md")) and not name.startswith("kanon-"):
+                        with open(os.path.join(root, name), encoding="utf-8") as f:
+                            found += [(os.path.join(root, name), n) for n in self.NAME.findall(f.read())]
+        return found
+
+    def test_every_route_name_shown_has_three_segments(self):
+        names = self.names()
+        self.assertTrue(any(path.endswith("new-slice/SKILL.md") for path, _ in names), "the new-slice example was not found")
+        self.assertTrue(any(path.endswith("GetStatusController.php") for path, _ in names))
+        for path, name in names:
+            with self.subTest(path=os.path.relpath(path, REPO), name=name):
+                self.assertRegex(name, r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ Review the diff of `template/`, `module-template/`, `scripts/new-repo.py`, `scri
 
 ## Local setup
 
-Needs Docker for the `gates` check. `tests.test_rules_drift` needs no network: it compares the rule copies with the manifest. With `KANON_SKILLS_DIR` set to a codyssey-skills checkout that has the pinned commit, it also compares them with the source. `tests.test_kanon_checks` compares the two generated Kanon files with the pinned commit, from `KANON_SKILLS_DIR` or fetched once into `template/.cache`. That needs Node 22.18 or newer on the 22 line, or 24.2 or newer. It skips only when Node is missing or the source repository cannot be reached, and fails when Node is not a supported version or the repository answers but lacks the commit. No dependency install.
+Needs Docker for the `gates` check. `tests.test_rules_drift` needs no network: it compares the rule copies with the manifest. With `KANON_SKILLS_DIR` set to a codyssey-skills checkout that has the pinned commit, it also compares them with the source. `tests.test_kanon_checks` compares the three generated Kanon files with the pinned commit, from `KANON_SKILLS_DIR` or fetched once into `template/.cache`. That needs Node 22.18 or newer on the 22 line, or 24.2 or newer. It skips only when Node is missing or the source repository cannot be reached, and fails when Node is not a supported version or the repository answers but lacks the commit. No dependency install.
 
 ## Cleanup
 

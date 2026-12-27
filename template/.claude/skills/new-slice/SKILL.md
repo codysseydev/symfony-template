@@ -130,7 +130,7 @@ final readonly class PlaceOrderController
 {
     public function __construct(private CommandBus $commandBus) {}
 
-    #[Route('/api/orders', name: 'orders.place', methods: ['POST'])]
+    #[Route('/api/orders', name: 'orders.order.place', methods: ['POST'])]
     public function __invoke(#[MapRequestPayload] PlaceOrderRequest $request): JsonResponse
     {
         $this->commandBus->dispatch(new PlaceOrderCommand($request->customerId));

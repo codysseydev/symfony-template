@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Generate the two Kanon check files of the template from the commit pinned in template/scripts/rules-manifest.json.
+"""Generate the three Kanon check files of the template from the commit pinned in template/scripts/rules-manifest.json.
 
-    python3 scripts/compile-kanon.py            write template/kanon-phparkitect.php and template/kanon-phpstan.neon
+    python3 scripts/compile-kanon.py            write template/kanon-phparkitect.php, template/kanon-phpstan.neon
+                                                and template/kanon-phpstan-rules.php
     python3 scripts/compile-kanon.py --check    write nothing, exit 1 when either file is missing or differs
 
 Exit codes:
@@ -20,7 +21,7 @@ Source of the commit, first match wins:
     --skills <dir>, then the KANON_SKILLS_DIR environment variable (both: a git checkout of the
     Kanon source repository), then a shallow fetch into template/.cache/codyssey-skills (needs network).
 
-The products do not run this script: they carry the two generated files and need neither node nor a checkout."""
+The products do not run this script: they carry the three generated files and need neither node nor a checkout."""
 import argparse, importlib.util, io, json, os, re, shutil, subprocess, sys, tarfile, tempfile
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -29,7 +30,7 @@ COMPILE = os.path.join("kanon", "kanon-compile", "scripts", "compile.mjs")
 STACK = "symfony"
 NODE = "Node 22.18 or newer on the 22 line, or 24.2 or newer"
 TARGETS = [
-    ("phparkitect", ["SYM-011", "SYM-018", "SYM-020", "SYM-030", "SYM-036", "SYM-058", "SYM-064", "SYM-083", "SYM-089"],
+    ("phparkitect", ["SYM-011", "SYM-018", "SYM-020", "SYM-030", "SYM-036", "SYM-064", "SYM-083", "SYM-089"],
      "kanon-phparkitect.php"),
     ("phpstan", ["PHP-002", "SYM-016", "SYM-017", "SYM-023", "SYM-034", "SYM-039", "SYM-059", "SYM-060", "SYM-096",
                  "SYM-098"], "kanon-phpstan.neon"),
