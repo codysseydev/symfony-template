@@ -18,6 +18,7 @@ return static function (ContainerConfigurator $container) use ($product): void {
     $services->load('Framework\\', __DIR__ . '/../Framework/')
         ->exclude([
             __DIR__ . '/../Framework/Kernel.php',
+            __DIR__ . '/../Framework/Migrations',
             __DIR__ . '/../Framework/Tests',
             __DIR__ . '/../Framework/**/Tests',
         ]);
