@@ -49,10 +49,10 @@ Folder and file names may carry tokens. `module-template/` is the stub for one `
 - A module is a folder with `<module>-services.php`, `<module>-routes.php`, `Migrations/` and its slices. Entities live in the slice that owns them.
 - `Health/GetStatus`: the sample read slice. A query, its handler on `query.bus`, a controller that asks `Framework\Bus\QueryBus`, a resource and a functional test that needs MySQL.
 - `Health/RecordHeartbeat`: the sample write slice, with no route. A command and its handler, an entity and its repository, `HeartbeatRecordedEvent`, a listener on `event.bus`, a migration, a Foundry factory and tests that prove the listener runs after the commit.
-- `Framework/`: the kernel, `CommandBus` (over `command.bus`, with the `validation` then `doctrine_transaction` middleware), `QueryBus` (over `query.bus`), `EventBus` (over `event.bus`, which allows an event with no listener and always adds `DispatchAfterCurrentBusStamp`, so listeners run after the command commits), an empty schedule, `Cors\FrontendOriginEnvProcessor` (reads `FRONTEND_URL` for the CORS origin), and a compiler pass that keeps `Tests/` folders out of the Doctrine mapping scan, so a production install without dev packages loads.
+- `Framework/`: the kernel, `CommandBus` (over `command.bus`, with the `validation` then `doctrine_transaction` middleware), `QueryBus` (over `query.bus`), `EventBus` (over `event.bus`, which allows an event with no listener and always adds `DispatchAfterCurrentBusStamp`, so listeners run after the command commits), an empty schedule, `Cors\FrontendOriginEnvProcessor` (reads `FRONTEND_URL` for the CORS origin), and a compiler pass that keeps `Tests/` folders out of the Doctrine mapping scan, so a production install without dev packages loads. `Framework/Migrations/` creates `messenger_messages`, the MySQL table of the Messenger failure transport `failed`: a message that still fails on `async` after its retries is kept there. See "Failed messages" in the product's `docs/ARCHITECTURE.md`.
 - Packages for the rules that need them: security-bundle, validator, serializer and http-client, and for tests Foundry (database tests carry `#[ResetDatabase]`) and messenger-test. `symfony/webhook`, `symfony/mailer` and `symfony/rate-limiter` stay out until a product needs them.
 - `.factory/recipe.yml`: setup, checks and teardown. Checks run in Docker with a dedicated Compose file and project name, publish no host ports and do not touch a running dev stack.
-- Gates: `php-cs-fixer fix --dry-run` (`@Symfony`, then `@PER-CS3x0`, imports sorted alphabetically), `phparkitect check`, `phpstan` at level max with phpstan-symfony and phpstan-doctrine, `rector --dry-run`, `phpunit` (suites Modules, Framework, Architecture). `composer gates` runs all five.
+- Gates: `php-cs-fixer fix --dry-run` (`@Symfony`, then `@PER-CS3x0`, imports sorted alphabetically), `phparkitect check`, `phpstan` at level max with phpstan-symfony and phpstan-doctrine (`composer phpstan` runs `lint:container` first, which reports a service that gets an argument of the wrong type), `rector --dry-run`, `phpunit` (suites Modules, Framework, Architecture). `composer gates` runs all five.
 - Architecture rules: module isolation, framework isolation, class shape (controllers, handlers, commands, queries, events), console command naming (`#[AsCommand]` classes end in `ConsoleCommand`), exceptions (every product `*Exception` carries `#[WithHttpStatus]` or implements `HttpExceptionInterface`) and no container injection in product code.
 - Dev stack: `docker-compose.yml` plus `docker-compose.dev.yml` (Traefik, PHP, MySQL 8.4, Redis, Mailpit, a `messenger:consume async` worker, a scheduler), started with `spin up`.
 - CORS for a browser frontend: `nelmio/cors-bundle` answers `/api/` calls from one origin, read from `FRONTEND_URL`, with credentials. See [Frontend and CORS](#frontend-and-cors).
@@ -78,7 +78,7 @@ python3 -m unittest discover -s tests
 
 These tests build sample repositories and inspect them, and test the import sorter. They do not need Docker. `tests/test_kanon_checks.py` runs `scripts/compile-kanon.py --check` with Node, and fetches the pinned commit into `template/.cache/codyssey-skills` once unless `KANON_SKILLS_DIR` names a checkout that has it. That comparison skips only when Node is missing or the source repository cannot be reached. It fails when the repository answers but lacks the pinned commit.
 
-The gate run builds three repositories (namespaces that sort before Doctrine, between Framework and Symfony, and after Tests) and runs the whole recipe on each. In the first repository it then copies the classes in `tests/kanon-breaches/` into a module and runs `arkitect` and `phpstan` again. The reported rule IDs per class must be exactly the expected set. It needs Docker and about three minutes:
+The gate run builds three repositories (namespaces that sort before Doctrine, between Framework and Symfony, and after Tests) and runs the whole recipe on each. In the first repository it then adds the listener in `tests/wiring-fault/`, which gets a service of the wrong type, and expects `lint:container` in the `phpstan` check to report it. After that it copies the classes in `tests/kanon-breaches/` into a module and runs `arkitect` and `phpstan` again. The reported rule IDs per class must be exactly the expected set. It needs Docker and about three minutes:
 
 ```
 SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
@@ -122,8 +122,6 @@ A plain run and `--update` read git objects from the checkout named by `--skills
 3. Review the rule and skill diff.
 4. Run `python3 scripts/compile-kanon.py` and review the diff of `template/kanon-phparkitect.php`, `template/kanon-phpstan.neon` and `template/kanon-phpstan-rules.php`. A product's own `sync-rules.py --update` moves rules and skills but not these three files, which keep the template's version.
 5. Commit the manifest, the copies and the three generated files together and open a pull request.
-
-
 
 If a source file is missing at the new commit, `--update` reports it, changes nothing and exits 1.
 
