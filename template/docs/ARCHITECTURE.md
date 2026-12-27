@@ -70,13 +70,15 @@ A listener that throws cannot undo the command, because the command has already 
 A message on the `async` transport that fails is tried three more times. If it still fails, it goes to the `failed` transport (`failure_transport` in `config/packages/framework.php`), which is the MySQL table `messenger_messages`. The table comes from `Framework/Migrations/`, not from Messenger's automatic setup, so run the migrations before the worker starts.
 
 ```
-php bin/console messenger:failed:show                # list the failed messages with their ids
-php bin/console messenger:failed:show <id> -vv       # one message with its error and stack trace
-php bin/console messenger:failed:retry <id> --force  # handle it again, in this command
-php bin/console messenger:failed:remove <id>         # delete it without handling it
+php bin/console messenger:failed:show                             # list the failed messages with their ids
+php bin/console messenger:failed:show <id> -vv                    # one message with its error and stack trace
+php bin/console messenger:failed:retry <id> --force --redispatch  # send it back to async
+php bin/console messenger:failed:remove <id>                      # delete it without handling it
 ```
 
-Fix the cause before you retry. A retry that fails puts the message back under a new id a few seconds later, and the fourth failed retry deletes it for good.
+Fix the cause before you retry. The `queue` container (`messenger:consume async`) must be running, because it handles the message. If the message fails again, it comes back to `failed` under a new id, any number of times.
+
+Do not leave out `--redispatch`. Without it the command handles the message itself, and a failure can delete the message for good while the command still prints "All done!". That happens at once when the handler throws an `UnrecoverableMessageHandlingException`, and on the fourth failed retry for any other exception.
 
 Only `async` uses the failure transport. A message that fails in the `scheduler` container is not kept, unless its class is routed to `async`.
 
