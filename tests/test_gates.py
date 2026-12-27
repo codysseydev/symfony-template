@@ -33,6 +33,11 @@ EXPECTED_ARKITECT = collections.Counter({
     ("AbstractBasedController", "SYM-030"): 1,
     ("EntityManagerController", "SYM-036"): 1,
     ("LookupHeartbeatRepository", "SYM-083"): 1,
+    ("OrderSummaryDto", "SYM-011"): 1,
+    # The constructor parameter and the return type of mailer().
+    ("MailingService", "SYM-020"): 2,
+    ("EntityManagerEntity", "SYM-064"): 1,
+    ("ParameterBagReader", "SYM-089"): 1,
 })
 EXPECTED_PHPSTAN = collections.Counter({
     ("FindHeartbeatHandler", "kanon.SYM059.1"): 2,
@@ -47,6 +52,14 @@ EXPECTED_PHPSTAN = collections.Counter({
     ("PositionalEagerAssociation", "kanon.SYM098.2"): 1,
     ("PositionalEagerAssociation", "kanon.SYM098.3"): 1,
     ("PositionalEagerAssociation", "kanon.SYM098.4"): 1,
+    ("ExchangeRates", "kanon.PHP002.1"): 1,
+    ("ReportQueryHandler", "kanon.SYM016.1"): 1,
+    ("ReportQueryHandler", "kanon.SYM017.1"): 1,
+    ("CountCommandHandler", "kanon.SYM017.2"): 1,
+    ("OrderPlacedEvent", "kanon.SYM023.1"): 1,
+    ("UnnamedRouteController", "kanon.SYM034.1"): 1,
+    ("UnnamedRouteController", "kanon.SYM034.2"): 1,
+    ("ValidatingController", "kanon.SYM039.1"): 1,
 })
 
 
@@ -145,7 +158,7 @@ class GateReportTest(unittest.TestCase):
     def test_expected_rule_ids_are_the_compiled_ones(self):
         compiled = {tool: set(ids) for tool, ids, _ in compile_kanon.TARGETS}
         self.assertEqual({"phparkitect": {rule for _, rule in EXPECTED_ARKITECT},
-                          "phpstan": {re.sub(r"kanon\.SYM(\d+)\.\d+", r"SYM-\1", rule) for _, rule in EXPECTED_PHPSTAN}}, compiled)
+                          "phpstan": {re.sub(r"kanon\.([A-Z]+)(\d+)\.\d+", r"\1-\2", rule) for _, rule in EXPECTED_PHPSTAN}}, compiled)
 
 
 @unittest.skipUnless(os.environ.get("SYMFONY_TEMPLATE_GATES") == "1", "set SYMFONY_TEMPLATE_GATES=1 to run the Docker gate run")

@@ -12,7 +12,7 @@ final readonly class GetStatusController
 {
     public function __construct(private QueryBus $queryBus) {}
 
-    #[Route('/api/health/status', name: 'health.status', methods: ['GET'])]
+    #[Route('/api/health/status', name: 'health.status.show', methods: ['GET'])]
     public function __invoke(): JsonResponse
     {
         $report = $this->queryBus->ask(new GetStatusQuery());

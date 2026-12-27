@@ -8,14 +8,30 @@ use Arkitect\Expression\ForClasses\HaveAttribute;
 use Arkitect\Expression\ForClasses\HaveNameMatching;
 use Arkitect\Expression\ForClasses\NotDependsOnTheseNamespaces;
 use Arkitect\Expression\ForClasses\NotExtend;
+use Arkitect\Expression\ForClasses\NotHaveNameMatching;
+use Arkitect\Expression\ForClasses\NotResideInTheseNamespaces;
 use Arkitect\Rules\Rule;
 
 return [
+    // SYM-011
+    Rule::allClasses()
+        ->that(new NotResideInTheseNamespaces('Framework'))
+        ->should(new NotResideInTheseNamespaces('*\\Controller', '*\\Request', '*\\Resource', '*\\Enum', '*\\Event', '*\\Entity', '*\\Repository', '*\\Message', '*\\Dto'))
+        ->because('SYM-011: Slice pieces MUST be co-located in that slice\'s folder, and code MUST NOT be scattered across type-named folders (Controller/, Request/, Resource/, Enum/, Event/, Entity/, Repository/, Message/, Dto/) inside a module; a project with no modules.php falls under SYM-100, not this rule.'),
+
     // SYM-018
     Rule::allClasses()
         ->that(new HaveAttribute('Doctrine\\ORM\\Mapping\\Entity'))
         ->should(new NotDependsOnTheseNamespaces(['Symfony\\Contracts\\EventDispatcher\\EventDispatcherInterface', 'Symfony\\Component\\EventDispatcher\\EventDispatcherInterface', 'Symfony\\Component\\Messenger\\MessageBusInterface', '*\\CommandBus', '*\\QueryBus']))
         ->because('SYM-018: Domain events MUST be dispatched from the application layer on event.bus, and an entity MUST NOT dispatch events or receive an EventDispatcherInterface (symfony/event-dispatcher) or a message bus.'),
+
+    // SYM-020
+    Rule::allClasses()
+        ->that(new NotResideInTheseNamespaces('Tests', '*\\Tests'))
+        ->andThat(new NotHaveNameMatching('*Listener'))
+        ->andThat(new NotHaveNameMatching('*ConsoleCommand'))
+        ->should(new NotDependsOnTheseNamespaces(['Symfony\\Component\\Mailer\\MailerInterface']))
+        ->because('SYM-020: Mail that follows a domain change MUST be sent from a listener through MailerInterface (symfony/mailer 4.3+), with SendEmailMessage routed to the async transport, never inline from a handler; a console command whose output is the mail MAY send it through MailerInterface, as long as SendEmailMessage is routed to the async transport; this rule owns a mail call, so SYM-014 and SYM-091 do not re-report it.'),
 
     // SYM-030
     Rule::allClasses()
@@ -29,9 +45,21 @@ return [
         ->should(new NotDependsOnTheseNamespaces(['Doctrine\\ORM\\EntityManagerInterface']))
         ->because('SYM-036: Controllers MUST NOT call persist() (doctrine/orm) or flush() and SHOULD NOT hold business rules; they turn the request into a command, dispatch it, and build the response.'),
 
+    // SYM-064
+    Rule::allClasses()
+        ->that(new HaveAttribute('Doctrine\\ORM\\Mapping\\Entity'))
+        ->should(new NotDependsOnTheseNamespaces(['Doctrine\\ORM\\EntityManagerInterface']))
+        ->because('SYM-064: Business logic MUST live in entity methods (invariants and state transitions), finders MUST NOT live on the entity, entities SHOULD NOT expose public setters that skip the rules, and logic spanning several aggregates MUST live in a handler.'),
+
     // SYM-083
     Rule::allClasses()
         ->that(new HaveNameMatching('*Repository'))
         ->should(new NotExtend('Doctrine\\Bundle\\DoctrineBundle\\Repository\\ServiceEntityRepository'))
         ->because('SYM-083: Doctrine-backed repositories SHOULD implement a domain interface by wrapping EntityManagerInterface (doctrine/orm), not extend ServiceEntityRepository (doctrine/doctrine-bundle), so find* is not public; add() SHOULD only persist(), because the doctrine_transaction middleware on command.bus flushes. add() MAY flush() when the entity has a unique index whose duplicate-key violation it translates under PHP-059: the doctrine_transaction middleware has already opened the transaction, so the flush sends the INSERT inside it, and the commit still happens in the middleware.'),
+
+    // SYM-089
+    Rule::allClasses()
+        ->that(new NotResideInTheseNamespaces('Framework'))
+        ->should(new NotDependsOnTheseNamespaces(['Symfony\\Component\\DependencyInjection\\ParameterBag\\ParameterBagInterface']))
+        ->because('SYM-089: A class that needs config values SHOULD receive them as typed constructor parameters with #[Autowire(param: ...)] (symfony/dependency-injection), not through ParameterBagInterface.'),
 ];
