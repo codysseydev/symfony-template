@@ -34,7 +34,8 @@ EXPECTED_ARKITECT = collections.Counter({
     ("EntityManagerController", "SYM-036"): 1,
     ("LookupHeartbeatRepository", "SYM-083"): 1,
     ("OrderSummaryDto", "SYM-011"): 1,
-    ("MailingService", "SYM-020"): 1,
+    # The constructor parameter and the return type of mailer().
+    ("MailingService", "SYM-020"): 2,
     ("SecurityReadingCommandHandler", "SYM-058"): 1,
     ("EntityManagerEntity", "SYM-064"): 1,
     ("ParameterBagReader", "SYM-089"): 1,
