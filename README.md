@@ -120,8 +120,12 @@ A plain run and `--update` read git objects from the checkout named by `--skills
 1. Pick a codyssey-skills commit where `node kanon/kanon-compile/scripts/compile.mjs prove` passes, run in a checkout of that repository. Pin no other commit.
 2. Run `python3 template/scripts/sync-rules.py --update --ref <sha>` with the full sha. Without `--ref` it takes the newest main, or the `HEAD` of the `--skills` checkout.
 3. Review the rule and skill diff.
-4. Run `python3 scripts/compile-kanon.py` and review the diff of `template/kanon-phparkitect.php`, `template/kanon-phpstan.neon` and `template/kanon-phpstan-rules.php`. A product's own `sync-rules.py --update` moves rules and skills but not these two files, which keep the template's version.
+4. Run `python3 scripts/compile-kanon.py` and review the diff of `template/kanon-phparkitect.php`, `template/kanon-phpstan.neon` and `template/kanon-phpstan-rules.php`. A product's own `sync-rules.py --update` moves rules and skills but not these three files, which keep the template's version.
 5. Commit the manifest, the copies and the three generated files together and open a pull request.
+
+
+
+If a source file is missing at the new commit, `--update` reports it, changes nothing and exits 1.
 
 Verified Kanon checks for the Symfony stack that stay out, and why:
 
@@ -141,10 +145,7 @@ Verified Kanon checks for the Symfony stack that stay out, and why:
 
 SYM-020 matches an interface of `symfony/mailer`. The template does not require the mailer, so the gate test declares a stand-in interface with that name.
 
-SYM-011 reports a class whose namespace ends in `Controller`, `Request`, `Resource`, `Enum`, `Event`, `Entity`, `Repository`, `Message` or `Dto`. That includes a module or a folder with such a name, for example `Orders\Event\Venue` or a module called `Event`. Rename the folder or module (`Orders\Venues\Venue`), or keep the class in the slice folder.
-
-
-If a source file is missing at the new commit, `--update` reports it, changes nothing and exits 1.
+SYM-011 reports a class whose namespace contains a folder or module named `Controller`, `Request`, `Resource`, `Enum`, `Event`, `Entity`, `Repository`, `Message` or `Dto`. That covers `Orders\Event\Venue` and a module called `Event`. Rename the folder or module (`Orders\Venues\Venue`), or keep the class in the slice folder.
 
 Adding a rule copy means adding a manifest entry (`file`, `source`, `paths`), running `--update --ref <the pinned sha>` and adding a row to `template/.ai/rules/index.md`.
 

@@ -3,10 +3,10 @@
 
     python3 scripts/compile-kanon.py            write template/kanon-phparkitect.php, template/kanon-phpstan.neon
                                                 and template/kanon-phpstan-rules.php
-    python3 scripts/compile-kanon.py --check    write nothing, exit 1 when either file is missing or differs
+    python3 scripts/compile-kanon.py --check    write nothing, exit 1 when a file is missing or differs
 
 Exit codes:
-    0    both files are current, or were written
+    0    the three files are current, or were written
     1    a file is missing or differs, or the compiler reports a problem, such as a rule that does not compile
     2    the check could not run: node or git is missing, the pinned commit or its `kanon` folder cannot be
          read, the compiler ends without a result, or any unexpected error

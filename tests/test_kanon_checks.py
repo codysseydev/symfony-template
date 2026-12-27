@@ -112,13 +112,29 @@ class KanonChecksTest(unittest.TestCase):
 class KanonProductTest(unittest.TestCase):
     """Needs neither node nor the pinned commit."""
 
-    def test_1_a_product_carries_both_files_byte_identical(self):
+    def test_1_a_product_carries_the_three_files_byte_identical(self):
         with tempfile.TemporaryDirectory() as tmp:
             product = os.path.join(tmp, "sample-product")
             made = test_new_repo.make(product, ["--no-git"])
             self.assertEqual(0, made.returncode, made.stdout + made.stderr)
             for name in FILES:
                 self.assertEqual(read(os.path.join(TEMPLATE, name)), read(os.path.join(product, name)), name)
+
+
+class RuleCountTest(unittest.TestCase):
+    """The texts that name how many rules are generated must match the rules compiled. Needs no Node."""
+
+    def test_the_counts_in_the_texts_are_the_compiled_rules(self):
+        spec = importlib.util.spec_from_file_location("compile_kanon", os.path.join(REPO, "scripts", "compile-kanon.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        compiled = sum(len(ids) for _, ids, _ in module.TARGETS)
+        for path, pattern in (("template/CLAUDE.md", r"hold (\d+) generated Kanon rules"),
+                              ("README.md", r"`kanon-phpstan-rules\.php`: (\d+) Kanon rules")):
+            with self.subTest(path=path):
+                found = re.search(pattern, read(os.path.join(REPO, path)).decode("utf-8"))
+                self.assertIsNotNone(found, f"{path} does not name the number of rules")
+                self.assertEqual(compiled, int(found.group(1)))
 
 
 class StubTestCase(unittest.TestCase):
