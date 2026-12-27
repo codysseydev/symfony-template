@@ -29,9 +29,14 @@ COMPILE = os.path.join("kanon", "kanon-compile", "scripts", "compile.mjs")
 STACK = "symfony"
 NODE = "Node 22.18 or newer on the 22 line, or 24.2 or newer"
 TARGETS = [
-    ("phparkitect", ["SYM-018", "SYM-030", "SYM-036", "SYM-083"], "kanon-phparkitect.php"),
-    ("phpstan", ["SYM-059", "SYM-060", "SYM-096", "SYM-098"], "kanon-phpstan.neon"),
+    ("phparkitect", ["SYM-011", "SYM-018", "SYM-020", "SYM-030", "SYM-036", "SYM-058", "SYM-064", "SYM-083", "SYM-089"],
+     "kanon-phparkitect.php"),
+    ("phpstan", ["PHP-002", "SYM-016", "SYM-017", "SYM-023", "SYM-034", "SYM-039", "SYM-059", "SYM-060", "SYM-096",
+                 "SYM-098"], "kanon-phpstan.neon"),
 ]
+# Values for the parameters of those rules (kanon/kanon-compile/phparkitect.json, "params"). The template names its
+# domain events *Event (ClassShapeRules), so SYM-023 reads that pattern.
+PARAMS = {"event_class_names": ["*Event"]}
 
 spec = importlib.util.spec_from_file_location("sync_rules", os.path.join(TEMPLATE, "scripts", "sync-rules.py"))
 sync_rules = importlib.util.module_from_spec(spec)
@@ -96,7 +101,7 @@ def compile_files(args):
                               f"{one_line(e.stderr.decode('utf-8', 'replace'))}")
         params = os.path.join(tmp, "params.json")
         with open(params, "w", encoding="utf-8") as f:
-            json.dump({}, f)
+            json.dump(PARAMS, f)
         for tool, ids, name in TARGETS:
             cmd = ["node", os.path.join(tmp, COMPILE), tool, "--stack", STACK, "--params", params,
                    "--only", ",".join(ids), "--out", os.path.join(TEMPLATE, name)]
