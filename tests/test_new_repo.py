@@ -1,6 +1,9 @@
 """Dry run: build sample repositories from the template and inspect them. No Docker needed."""
 import importlib.util, json, os, re, shutil, subprocess, sys, tempfile, unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_settings  # turns off the background maintenance of Git
+
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SCRIPT = os.path.join(REPO, "scripts", "new-repo.py")
 TEMPLATE = os.path.join(REPO, "template")

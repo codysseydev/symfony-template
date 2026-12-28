@@ -10,6 +10,9 @@ After its five checks passed, the first repository gets the class of tests/wirin
 and `phpstan` checks must then fail, and the rule IDs they report per class must be exactly the expected ones."""
 import collections, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_settings  # turns off the background maintenance of Git
+
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SCRIPT = os.path.join(REPO, "scripts", "new-repo.py")
 BREACHES = os.path.join(REPO, "tests", "kanon-breaches")

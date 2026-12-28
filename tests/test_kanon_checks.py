@@ -9,6 +9,9 @@ repository that answers but lacks the pinned commit is a failure. The other clas
 import contextlib, importlib.util, io, os, re, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_settings  # turns off the background maintenance of Git
+
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 TEMPLATE = os.path.join(REPO, "template")
 COMPILE = os.path.join(REPO, "scripts", "compile-kanon.py")
