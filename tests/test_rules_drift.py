@@ -10,6 +10,9 @@ neither.
 import contextlib, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_settings  # turns off the background maintenance of Git
+
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SCRIPT = os.path.join(REPO, "template", "scripts", "sync-rules.py")
 MANIFEST = os.path.join(REPO, "template", "scripts", "rules-manifest.json")
