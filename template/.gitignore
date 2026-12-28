@@ -16,3 +16,4 @@
 /vendor/
 Thumbs.db
 /config/reference.php
+/config/schema.json
