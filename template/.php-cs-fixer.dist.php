@@ -30,6 +30,11 @@ $finder = (new Finder())
     ]);
 
 return (new Config())
+    // PHP CS Fixer 3.95 stops on PHP 8.6 without this line. Remove it once a release supports 8.6:
+    // https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/issues/10002
+    // Keep composer.json below PHP 8.6 until then: 3.95.33 can detach a doc comment from its
+    // parameter, and from 8.6 on that comment has a meaning.
+    ->setUnsupportedPhpVersionAllowed(true)
     ->setRiskyAllowed(true)
     ->setRules([
         '@Symfony' => true,
