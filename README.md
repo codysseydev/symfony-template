@@ -1,6 +1,6 @@
 # Symfony template
 
-Template repository for the software factory. `scripts/new-repo.py` copies `template/` into a new product repository: PHP 8.5, Symfony 8.2, modules as root namespaces (no `src/` folder), two sample slices, and five gates that run in Docker.
+Template repository for the software factory. `scripts/new-repo.py` copies `template/` into a new product repository: PHP 8.6, Symfony 8.2, modules as root namespaces (no `src/` folder), two sample slices, and five gates that run in Docker.
 
 ## Prerequisites
 
@@ -56,6 +56,8 @@ Folder and file names may carry tokens. `module-template/` is the stub for one `
 - Architecture rules: module isolation, framework isolation, class shape (controllers, handlers, commands, queries, events), console command naming (`#[AsCommand]` classes end in `ConsoleCommand`), exceptions (every product `*Exception` carries `#[WithHttpStatus]` or implements `HttpExceptionInterface`) and no container injection in product code.
 - Dev stack: `docker-compose.yml` plus `docker-compose.dev.yml` (Traefik, PHP, MySQL 8.4, Redis, Mailpit, a `messenger:consume async` worker, a scheduler), started with `spin up`.
 - CORS for a browser frontend: `nelmio/cors-bundle` answers `/api/` calls from one origin, read from `FRONTEND_URL`, with credentials. See [Frontend and CORS](#frontend-and-cors).
+- PHP: the images and the workflows run PHP 8.6. `composer.json` allows `>=8.5`, so the code stays valid on 8.5: PHPStan reads that range and reports syntax that only 8.6 has. PHP CS Fixer has no release that supports 8.6 yet, so `.php-cs-fixer.dist.php` calls `setUnsupportedPhpVersionAllowed(true)`. A comment there says when to remove it.
+- Before a product goes live on the image: the 8.6 images of `serversideup/php` v5.2.9 carry phpredis 6.3.0RC1, a release candidate. It is accepted for development and CI. Raise the image tag to one with a stable phpredis first (`php --ri redis` shows the version).
 - GitHub Actions for the five gates, under `template/.github/workflows/`.
 - `scripts/sync-rules.py` and `scripts/rules-manifest.json`: the product's own copy of the rule sync, run as `python3 scripts/sync-rules.py [--check | --update]`.
 - Kanon skills in `.claude/skills/`: `symfony-kanon`, `kanon-pr-audit`, `core-kanon` and `php-kanon`, synced from the same pin as the rules. `/preflight` runs `/kanon-pr-audit` after the gates.
