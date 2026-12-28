@@ -16,7 +16,7 @@ services:
       SHOW_WELCOME_MESSAGE: "false"
       HOME: /tmp
       COMPOSER_HOME: /tmp/composer
-      DATABASE_URL: "mysql://root:root@mysql:3306/testing?serverVersion=8.4&charset=utf8mb4"
+      DATABASE_URL: "mysql://root:root@mysql:3306/testing?serverVersion=8.4.0&charset=utf8mb4"
     depends_on:
       mysql:
         condition: service_healthy
@@ -27,7 +27,9 @@ services:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: testing
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      # 127.0.0.1, not localhost: on its first start MySQL runs a temporary server that answers on
+      # the socket only. Over the socket it looks healthy, then it stops and connections are refused.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
       interval: 3s
       timeout: 5s
       retries: 30
