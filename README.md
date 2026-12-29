@@ -63,7 +63,7 @@ Folder and file names may carry tokens. `module-template/` is the stub for one `
 - `scripts/sync-rules.py` and `scripts/rules-manifest.json`: the product's own copy of the rule sync, run as `python3 scripts/sync-rules.py [--check | --update]`.
 - Kanon skills in `.claude/skills/`: `symfony-kanon`, `kanon-pr-audit`, `core-kanon` and `php-kanon`, synced from the same pin as the rules. `/preflight` runs `/kanon-pr-audit` after the gates.
 - `.ai/kanon.yml`: `mode: canon-first`, read by `kanon-pr-audit`.
-- `kanon-phparkitect.php`, `kanon-phpstan.neon` and `kanon-phpstan-rules.php`: 18 Kanon rules compiled into the product's own gates. `phparkitect.php` includes the first (SYM-011, SYM-018, SYM-020, SYM-030, SYM-036, SYM-064, SYM-083, SYM-089) and `phpstan.neon` includes the second after `spaze/phpstan-disallowed-calls` (PHP-002, SYM-016, SYM-017, SYM-023, SYM-034, SYM-039, SYM-059, SYM-060, SYM-096, SYM-098). The third file holds the PHPStan rule classes that the neon registers. SYM-023 reads the parameter `event_class_names`, set to `*Event` in `PARAMS` of `scripts/compile-kanon.py`, the suffix `ClassShapeRules` uses for domain events. Route names follow SYM-034: `{module}.{resource}.{action}`, for example `health.status.show`. They are generated, so do not edit them. Running them needs neither Node nor a checkout of the Kanon source. In a handler, SYM-059 reports only `EntityRepository::find()`: it misses `EntityManagerInterface::find()`, and `find()` on a class that extends `ServiceEntityRepository`, which overrides it (SYM-083 reports such a `*Repository` class).
+- `kanon-phparkitect.php`, `kanon-phpstan.neon` and `kanon-phpstan-rules.php`: 21 Kanon rules compiled into the product's own gates. `phparkitect.php` includes the first (SYM-011, SYM-018, SYM-020, SYM-030, SYM-036, SYM-064, SYM-083, SYM-089) and `phpstan.neon` includes the second after `spaze/phpstan-disallowed-calls` (PHP-002, SYM-004, SYM-016, SYM-017, SYM-023, SYM-034, SYM-039, SYM-059, SYM-060, SYM-078, SYM-080, SYM-096, SYM-098). The third file holds the PHPStan rule classes that the neon registers. SYM-023 reads the parameter `event_class_names`, set to `*Event` in `PARAMS` of `scripts/compile-kanon.py`, the suffix `ClassShapeRules` uses for domain events. Route names follow SYM-034: `{module}.{resource}.{action}`, for example `health.status.show`. They are generated, so do not edit them. Running them needs neither Node nor a checkout of the Kanon source. In a handler, SYM-059 reports only `EntityRepository::find()`: it misses `EntityManagerInterface::find()`, and `find()` on a class that extends `ServiceEntityRepository`, which overrides it (SYM-083 reports such a `*Repository` class).
 
 ## Frontend and CORS
 
@@ -81,7 +81,7 @@ python3 -m unittest discover -s tests
 
 These tests build sample repositories and inspect them, and test the import sorter. They do not need Docker. `tests/test_kanon_checks.py` runs `scripts/compile-kanon.py --check` with Node, and fetches the pinned commit into `template/.cache/codyssey-skills` once unless `KANON_SKILLS_DIR` names a checkout that has it. That comparison skips only when Node is missing or the source repository cannot be reached. It fails when the repository answers but lacks the pinned commit.
 
-The gate run builds three repositories (namespaces that sort before Doctrine, between Framework and Symfony, and after Tests) and runs the whole recipe on each. In the first repository it then adds the listener in `tests/wiring-fault/`, which gets a service of the wrong type, and expects `lint:container` in the `phpstan` check to report it. After that it copies the classes in `tests/kanon-breaches/` into a module and runs `arkitect` and `phpstan` again. The reported rule IDs per class must be exactly the expected set. It needs Docker and about three minutes:
+The gate run builds three repositories (namespaces that sort before Doctrine, between Framework and Symfony, and after Tests) and runs the whole recipe on each. In the first repository it then adds the listener in `tests/wiring-fault/`, which gets a service of the wrong type, and expects `lint:container` in the `phpstan` check to report it. After that it copies the classes in `tests/kanon-breaches/` into a module and runs `arkitect` and `phpstan` again. The reported rule IDs per class must be exactly the expected set. The classes in `tests/kanon-breaches/Correct/` come close to a rule and are correct, so nothing may be reported on them. It needs Docker and about three minutes:
 
 ```
 SYMFONY_TEMPLATE_GATES=1 python3 -m unittest tests.test_gates -v
@@ -137,12 +137,16 @@ Verified Kanon checks for the Symfony stack that stay out, and why:
 | SYM-016 (PHPArkitect) | Requires every message handler to be named `*CommandHandler` or `*QueryHandler`, event-bus handlers included, which no rule asks for. The PHPStan part of SYM-016 is on. |
 | SYM-032 | Reports a controller with `#[AsController]`, which is valid, and repeats SYM-030. |
 | SYM-057 | `ExceptionRules` already requires an HTTP status on domain exceptions. |
+| SYM-052 | Reports valid ISO 8601 values in a `*Resource`: a month (`'Y-m'`), a time of day (`'H:i'`) and `\DATE_RFC3339_EXTENDED`. It can come back when the check accepts them. |
 | SYM-067 | Reports `#[ORM\Entity(repositoryClass: ...)]`, which is valid. SYM-064 covers the `EntityManagerInterface` half. |
 | SYM-058 | Reports every `*Handler` that uses `Security`, including a correct `LoginSuccessHandler implements AuthenticationSuccessHandlerInterface`. |
 | SYM-023 (PHPArkitect part) | Final and readonly for events, which `ClassShapeRules` already enforces. The PHPStan part is on. |
 | SYM-112, SYM-111, SYM-116, SYM-122 | Target test classes, which PHPArkitect and PHPStan exclude. |
-| SYM-021, SYM-027, SYM-035, SYM-069, SYM-076, SYM-085, SYM-100, SYM-101, SYM-103, SYM-105, SYM-106 | Need parameters that name the product's own entities, SDK namespaces, modules or applications. |
+| SYM-010, SYM-021, SYM-027, SYM-035, SYM-069, SYM-075, SYM-076, SYM-085, SYM-100, SYM-101, SYM-102, SYM-103, SYM-105, SYM-106, SYM-107 | Need parameters that name the product's own entities, SDK namespaces, modules or applications. |
+| SYM-063 | Checked by Deptrac, which the template does not have. |
 | PHP-012, PHP-016, PHP-018, PHP-022, PHP-030 | Catalog status `candidate`, so `kanon-compile` does not write them. |
+
+SYM-004 bans `getenv()`, `$_ENV` and `$_SERVER` in the modules. `Framework\` may read them. SYM-080 reports a migration with an empty `down()`, also when it holds a comment: call `throwIrreversibleMigrationException()` with the reason instead.
 
 SYM-020 matches an interface of `symfony/mailer`. The template does not require the mailer, so the gate test declares a stand-in interface with that name.
 

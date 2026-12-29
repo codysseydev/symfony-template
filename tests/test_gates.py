@@ -7,7 +7,8 @@ Without it only GateReportTest runs, which needs no Docker.
 
 After its five checks passed, the first repository gets the class of tests/wiring-fault/, and `phpstan` must fail on
 `lint:container`. Then that class goes and the classes of tests/kanon-breaches/ come in. The `arkitect`
-and `phpstan` checks must then fail, and the rule IDs they report per class must be exactly the expected ones."""
+and `phpstan` checks must then fail, and the rule IDs they report per class must be exactly the expected ones.
+The classes in tests/kanon-breaches/Correct/ come close to a rule and are correct, so they have no expected finding."""
 import collections, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,6 +66,11 @@ EXPECTED_PHPSTAN = collections.Counter({
     ("UnnamedRouteController", "kanon.SYM034.1"): 1,
     ("UnnamedRouteController", "kanon.SYM034.2"): 1,
     ("ValidatingController", "kanon.SYM039.1"): 1,
+    ("EnvironmentReader", "kanon.SYM004.1"): 1,
+    ("EnvironmentReader", "kanon.SYM004.2"): 2,
+    ("FlushingEntity", "kanon.SYM078.1"): 1,
+    ("FlushingEntityListener", "kanon.SYM078.2"): 1,
+    ("Version20261229000000", "kanon.SYM080.1"): 1,
 })
 
 

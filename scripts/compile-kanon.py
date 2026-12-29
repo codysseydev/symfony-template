@@ -32,8 +32,8 @@ NODE = "Node 22.18 or newer on the 22 line, or 24.2 or newer"
 TARGETS = [
     ("phparkitect", ["SYM-011", "SYM-018", "SYM-020", "SYM-030", "SYM-036", "SYM-064", "SYM-083", "SYM-089"],
      "kanon-phparkitect.php"),
-    ("phpstan", ["PHP-002", "SYM-016", "SYM-017", "SYM-023", "SYM-034", "SYM-039", "SYM-059", "SYM-060", "SYM-096",
-                 "SYM-098"], "kanon-phpstan.neon"),
+    ("phpstan", ["PHP-002", "SYM-004", "SYM-016", "SYM-017", "SYM-023", "SYM-034", "SYM-039", "SYM-059", "SYM-060",
+                 "SYM-078", "SYM-080", "SYM-096", "SYM-098"], "kanon-phpstan.neon"),
 ]
 # Values for the parameters of those rules (kanon/kanon-compile/phparkitect.json, "params"). The template names its
 # domain events *Event (ClassShapeRules), so SYM-023 reads that pattern.

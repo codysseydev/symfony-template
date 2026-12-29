@@ -4,6 +4,26 @@
 includes:
     - 'kanon-phpstan-rules.php'
 parameters:
+    disallowedFunctionCalls:
+        # SYM-004
+        -
+            function: 'getenv()'
+            allowInInstanceOf:
+                - 'Framework\*'
+                - 'PHPUnit\Framework\TestCase'
+            message: 'SYM-004: Credentials and config values MUST come from %%env(...)%% (symfony/dependency-injection) parameters or the secrets vault (symfony/framework-bundle 4.4+), and production classes MUST NOT call getenv() or read $_ENV or $_SERVER outside Framework\.'
+            errorIdentifier: 'kanon.SYM004.1'
+    disallowedSuperglobals:
+        # SYM-004
+        -
+            superglobal:
+                - '$_ENV'
+                - '$_SERVER'
+            allowInInstanceOf:
+                - 'Framework\*'
+                - 'PHPUnit\Framework\TestCase'
+            message: 'SYM-004: Credentials and config values MUST come from %%env(...)%% (symfony/dependency-injection) parameters or the secrets vault (symfony/framework-bundle 4.4+), and production classes MUST NOT call getenv() or read $_ENV or $_SERVER outside Framework\.'
+            errorIdentifier: 'kanon.SYM004.2'
     disallowedClasses:
         # SYM-039
         -
@@ -154,5 +174,33 @@ services:
             message: 'SYM-034: Every route MUST be named {module}.{resource}.{action} through #[Route(name:)] (symfony/routing 5.2+); thin public one-off routes MAY use a single-segment name.'
             attribute: 'Symfony\Component\Routing\Attribute\Route'
             demand: 'segments'
+        tags:
+            - 'phpstan.rules.rule'
+    # SYM-078
+    -
+        class: 'Kanon\PHPStan\FlushInCallbackRule'
+        arguments:
+            identifier: 'kanon.SYM078.1'
+            message: 'SYM-078: A Doctrine lifecycle callback or entity listener MUST NOT call flush() (doctrine/orm), or call persist() for the entity that triggered it; decide every field first and write once.'
+            demand: 'lifecycle'
+        tags:
+            - 'phpstan.rules.rule'
+    # SYM-078
+    -
+        class: 'Kanon\PHPStan\FlushInCallbackRule'
+        arguments:
+            identifier: 'kanon.SYM078.2'
+            message: 'SYM-078: A Doctrine lifecycle callback or entity listener MUST NOT call flush() (doctrine/orm), or call persist() for the entity that triggered it; decide every field first and write once.'
+            demand: 'listener'
+        tags:
+            - 'phpstan.rules.rule'
+    # SYM-080
+    -
+        class: 'Kanon\PHPStan\EmptyMethodRule'
+        arguments:
+            identifier: 'kanon.SYM080.1'
+            message: 'SYM-080: A Doctrine migration MUST implement a down() (doctrine/migrations) that reverses it, or call throwIrreversibleMigrationException() with a note.'
+            class: 'Doctrine\Migrations\AbstractMigration'
+            method: 'down'
         tags:
             - 'phpstan.rules.rule'
