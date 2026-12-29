@@ -1,7 +1,7 @@
 {
   "source": {
     "repository": "codysseydev/codyssey-skills",
-    "commit": "81afe287fdbf0ab9395b0484440654f2bb49a59e"
+    "commit": "241861f20e89b546289492efd48b4d6086c6398f"
   },
   "rules": [
     {
@@ -12,7 +12,7 @@
         "Framework/**",
         "tools/**"
       ],
-      "sha256": "dc91a44cf9fd3b61d348d805a03aaac8f0d36880200ad764310dd030ed6c6a2a"
+      "sha256": "8df96fa459c661445a9de56f688d1a2a846e6fc3e62660c0ca4027e7d1ca18eb"
     },
     {
       "file": "reliability.md",
@@ -20,39 +20,164 @@
       "paths": [
         "{{PRODUCT_NAMESPACE}}/**"
       ],
-      "sha256": "0be2d2372acd691bd1a88eb456b3a7323fde9053dec96ccec64fcc381a0563a0"
+      "sha256": "26bca340cbb84e46524e73472eb349816597a00c650f6e1734e65e882019e679"
     },
     {
-      "file": "symfony.md",
-      "source": "kanon/symfony-kanon/references/symfony.md",
+      "file": "symfony-authorization.md",
+      "source": "kanon/symfony-kanon/references/symfony-authorization.md",
       "paths": [
         "{{PRODUCT_NAMESPACE}}/**",
         "Framework/**",
         "config/**"
       ],
-      "sha256": "c332e21c2c422a51bb9da851cd2066accb5a312ee74bb12eddf63a9a50fa6f86"
+      "sha256": "5e27c3fb2cd99c1a05f2a2b4109e74e67726195b2af845383fac278834e6526d"
+    },
+    {
+      "file": "symfony-console.md",
+      "source": "kanon/symfony-kanon/references/symfony-console.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "ebbcab399e8623ec2580b79b1d160d74e44031987bb9cc57aeecb96fe1c7a7d5"
+    },
+    {
+      "file": "symfony-controllers.md",
+      "source": "kanon/symfony-kanon/references/symfony-controllers.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "9d8f7577346cfd7dc39945022158398a7318e5063774a5bf2534419cac513ec9"
+    },
+    {
+      "file": "symfony-di.md",
+      "source": "kanon/symfony-kanon/references/symfony-di.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "f2321abd14d2e40049dba2b074b3539096c2705737beac5a1a56f716dd6ed813"
+    },
+    {
+      "file": "symfony-domain.md",
+      "source": "kanon/symfony-kanon/references/symfony-domain.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "d2410d5cf861457a4e45775ecf6d92ab5e66904711399696c093c3dde3491842"
+    },
+    {
+      "file": "symfony-http-api.md",
+      "source": "kanon/symfony-kanon/references/symfony-http-api.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "73d566b77a8a202d3550388cb58d6e06218d0dffab0154cfd2ba648159d8a63b"
+    },
+    {
+      "file": "symfony-integrations.md",
+      "source": "kanon/symfony-kanon/references/symfony-integrations.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "af5d4cae748e2f5d8f7896dacf3ecb091d8c36d4b03a85117bf0804a3cb46fe5"
+    },
+    {
+      "file": "symfony-isolation.md",
+      "source": "kanon/symfony-kanon/references/symfony-isolation.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "3a32be6ccd0a07f08bb6b3bd8ebc5743b8a9e73506ef37e02a2a04ba61cec581"
+    },
+    {
+      "file": "symfony-messenger.md",
+      "source": "kanon/symfony-kanon/references/symfony-messenger.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "57c9223662eec015c800de79a336f7437b5eb0862e31c3d91b093e99f2241f8b"
+    },
+    {
+      "file": "symfony-performance.md",
+      "source": "kanon/symfony-kanon/references/symfony-performance.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "6736c87bc4098691cecfc9cb8a16dccef2f3edcc51762f45081fa0435a32b6f0"
+    },
+    {
+      "file": "symfony-persistence.md",
+      "source": "kanon/symfony-kanon/references/symfony-persistence.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "9db932708c280bf3d55e1ecbefb5558d0923ebd85423184f8a6c05dc25fa4673"
+    },
+    {
+      "file": "symfony-testing.md",
+      "source": "kanon/symfony-kanon/references/symfony-testing.md",
+      "paths": [
+        "{{PRODUCT_NAMESPACE}}/**",
+        "Framework/**",
+        "config/**"
+      ],
+      "sha256": "711bcba921e5fcb307ce568614463ded1b16e2558f5ba1b732aadf44169422c9"
     }
   ],
   "skills": {
     "stack": "symfony",
     "files": {
       "core-kanon/SKILL.md": "1962db3abacf3b808a85b254c83c669ee763567dbe31e77370836aa6b670d644",
-      "core-kanon/references/core.md": "19aeab4c599b59417e974b6d7b6b679840436a20b85c35f828bf58d6815ee8e1",
-      "kanon-pr-audit/SKILL.md": "0146ae8d1d5404c168ddb5c5a52ab78e7003878a0f3cb9f39369337a8ec215c7",
-      "kanon-pr-audit/references/auditor-contract.md": "3608f580880b89bc12e137f41298416db93ba838c9d1ed1b492323d29a555121",
-      "kanon-pr-audit/references/fan-out.md": "863537817f93a1b223fad3d79dc0bdc2c98dd29d82e5fa8a0e063c2944d02892",
-      "kanon-pr-audit/references/findings.schema.json": "1541af6fcc41f28fe8686970abd91449100a5e4c22a1ee8dc1206d190cf3b4d5",
-      "kanon-pr-audit/scripts/app-router.mjs": "887bb318d43d44e7b8b1283a7db65663f12a8b1a73da330892b24888ea5959e8",
-      "kanon-pr-audit/scripts/changes.mjs": "8f8d4eb36f202218a9dce77bada0e7493cf99dadea0f49f412c890ec9c3f190d",
-      "kanon-pr-audit/scripts/findings.mjs": "10297817fbaac65dac302049cdc821125de17147c751d6f92f693e7c33ea13ba",
-      "kanon-pr-audit/scripts/node-packages.mjs": "08a4e3159c936d8f912541b711a774cb52dffd1c5f024616f761065270b99664",
-      "php-kanon/SKILL.md": "b487392ad22ab3c0762571e9fd5553399878c87daa91853d48126b0106e994eb",
+      "core-kanon/references/core.md": "cf3fc60e2debe6a2b553d124715e312fe9a19692edea8fa0b3b8d685bd0c028f",
+      "kanon-pr-audit/SKILL.md": "5eec37b6e4a3716c495c7ce8cb7f73f3f2ed7a7f290633a667b666f33601eed7",
+      "kanon-pr-audit/references/auditor-contract.md": "bf87cf11ee118fda26373aec017ead15336dc65f35e52319367170dbad2ac9ab",
+      "kanon-pr-audit/references/fan-out.md": "b179ac9f471d96344045f2f595d4fd0e9c016adf153a35155c7728d5e0c3c2ba",
+      "kanon-pr-audit/references/findings.schema.json": "c13c4c523c28c2829a5507981538c0bca7e1dfa6977269db902feb381e8d5298",
+      "kanon-pr-audit/references/runtime-signals.md": "7bada5cc173a9ec4c007b8915bdad461e0b8d54e42f1930a9b6b19fc429b3405",
+      "kanon-pr-audit/scripts/app-router.mjs": "56abe5d9efed795509deabe3028aec3d7d464668ff59e8218f7a17b12956c9c8",
+      "kanon-pr-audit/scripts/changes.mjs": "667c4b1815ca6b93e0707cd077ef06061bbec7148834243c2deb2a4c5448e68d",
+      "kanon-pr-audit/scripts/findings.mjs": "16c5ec3cdca0f46356b0b8ebe2dcfd4b21c4273cd1974752bdcfe87cc618d9a5",
+      "kanon-pr-audit/scripts/node-packages.mjs": "ff7f881f941db823c022b194dedc4e42e83700b7f6178542857962eb5ec04f09",
+      "kanon-pr-audit/scripts/runtime-signals.mjs": "bb25cb3222d79f13195b202ac3ea9d929f3aadcaa6ba9ea048b759809b8748e8",
+      "kanon-pr-audit/scripts/shown-lines.mjs": "d19647e4e7118b2daeb4c09408ee82b7f303105aa4da33dc0858a72096891625",
+      "php-kanon/SKILL.md": "4651a0dc54d28c39d751713d91b8120dc8d51588da760dc43b1aeecb582d7c04",
       "php-kanon/references/domain-correctness.md": "963188f29655ea6500b9e075f21fe1875ed00cb2ea96e6e9d58e157232e6bef4",
-      "php-kanon/references/php-core.md": "dc91a44cf9fd3b61d348d805a03aaac8f0d36880200ad764310dd030ed6c6a2a",
-      "php-kanon/references/reliability.md": "0be2d2372acd691bd1a88eb456b3a7323fde9053dec96ccec64fcc381a0563a0",
-      "symfony-kanon/SKILL.md": "dd838710a87cd8204f0c376aa4c65f66e8517d360f209873987d46bf2991bfb4",
+      "php-kanon/references/php-core.md": "8df96fa459c661445a9de56f688d1a2a846e6fc3e62660c0ca4027e7d1ca18eb",
+      "php-kanon/references/php-security.md": "471f031db705c7e1c35728b748b9c7af0b8beac87988ec2067ce4f66735d2542",
+      "php-kanon/references/reliability.md": "26bca340cbb84e46524e73472eb349816597a00c650f6e1734e65e882019e679",
+      "symfony-kanon/SKILL.md": "78b72a733331db50920367b4f0833caeb9623afe60da540c5c709f9368c19ed6",
       "symfony-kanon/references/departures.md": "0ae78196e0aaebdc0a303cdff65f95b4739b234c7082bb34a1a19c16c205c880",
-      "symfony-kanon/references/symfony.md": "c332e21c2c422a51bb9da851cd2066accb5a312ee74bb12eddf63a9a50fa6f86"
+      "symfony-kanon/references/symfony-authorization.md": "5e27c3fb2cd99c1a05f2a2b4109e74e67726195b2af845383fac278834e6526d",
+      "symfony-kanon/references/symfony-console.md": "ebbcab399e8623ec2580b79b1d160d74e44031987bb9cc57aeecb96fe1c7a7d5",
+      "symfony-kanon/references/symfony-controllers.md": "9d8f7577346cfd7dc39945022158398a7318e5063774a5bf2534419cac513ec9",
+      "symfony-kanon/references/symfony-di.md": "f2321abd14d2e40049dba2b074b3539096c2705737beac5a1a56f716dd6ed813",
+      "symfony-kanon/references/symfony-domain.md": "d2410d5cf861457a4e45775ecf6d92ab5e66904711399696c093c3dde3491842",
+      "symfony-kanon/references/symfony-http-api.md": "73d566b77a8a202d3550388cb58d6e06218d0dffab0154cfd2ba648159d8a63b",
+      "symfony-kanon/references/symfony-integrations.md": "af5d4cae748e2f5d8f7896dacf3ecb091d8c36d4b03a85117bf0804a3cb46fe5",
+      "symfony-kanon/references/symfony-isolation.md": "3a32be6ccd0a07f08bb6b3bd8ebc5743b8a9e73506ef37e02a2a04ba61cec581",
+      "symfony-kanon/references/symfony-messenger.md": "57c9223662eec015c800de79a336f7437b5eb0862e31c3d91b093e99f2241f8b",
+      "symfony-kanon/references/symfony-performance.md": "6736c87bc4098691cecfc9cb8a16dccef2f3edcc51762f45081fa0435a32b6f0",
+      "symfony-kanon/references/symfony-persistence.md": "9db932708c280bf3d55e1ecbefb5558d0923ebd85423184f8a6c05dc25fa4673",
+      "symfony-kanon/references/symfony-testing.md": "711bcba921e5fcb307ce568614463ded1b16e2558f5ba1b732aadf44169422c9"
     }
   }
 }
