@@ -11,11 +11,11 @@ final class Version20261229000001 extends AbstractMigration
 {
     public function up(Schema $schema): void
     {
-        $this->addSql('UPDATE health_flushing SET changes = 0');
+        $this->addSql('DELETE FROM health_heartbeats');
     }
 
     public function down(Schema $schema): void
     {
-        $this->throwIrreversibleMigrationException('The old counts are not kept.');
+        $this->throwIrreversibleMigrationException('The deleted heartbeats are not kept.');
     }
 }

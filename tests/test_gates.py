@@ -66,10 +66,6 @@ EXPECTED_PHPSTAN = collections.Counter({
     ("UnnamedRouteController", "kanon.SYM034.1"): 1,
     ("UnnamedRouteController", "kanon.SYM034.2"): 1,
     ("ValidatingController", "kanon.SYM039.1"): 1,
-    ("EnvironmentReader", "kanon.SYM004.1"): 1,
-    ("EnvironmentReader", "kanon.SYM004.2"): 2,
-    ("FlushingEntity", "kanon.SYM078.1"): 1,
-    ("FlushingEntityListener", "kanon.SYM078.2"): 1,
     ("Version20261229000000", "kanon.SYM080.1"): 1,
 })
 
