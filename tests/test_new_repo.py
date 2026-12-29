@@ -275,7 +275,9 @@ class NewRepoTest(unittest.TestCase):
         pattern = re.compile(r"Illuminate|artisan|Pint|Eloquent|Laravel|Larastan", re.I)
         skip = {".ai", ".claude/skills/openspec-apply-change", ".claude/skills/openspec-archive-change",
                 ".claude/skills/openspec-explore", ".claude/skills/openspec-propose", ".claude/skills/openspec-sync-specs",
-                "composer.lock"}
+                "composer.lock",
+                # Generated. kanon-compile copies the rule classes of every stack, and the neon registers only this stack's.
+                "kanon-phpstan-rules.php"}
         synced = skill_paths(self.repo)
         for path, text in file_texts(self.repo):
             rel = os.path.relpath(path, self.repo)

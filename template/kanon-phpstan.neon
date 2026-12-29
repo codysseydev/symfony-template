@@ -156,3 +156,13 @@ services:
             demand: 'segments'
         tags:
             - 'phpstan.rules.rule'
+    # SYM-080
+    -
+        class: 'Kanon\PHPStan\EmptyMethodRule'
+        arguments:
+            identifier: 'kanon.SYM080.1'
+            message: 'SYM-080: A Doctrine migration MUST implement a down() (doctrine/migrations) that reverses it, or call throwIrreversibleMigrationException() with a note.'
+            class: 'Doctrine\Migrations\AbstractMigration'
+            method: 'down'
+        tags:
+            - 'phpstan.rules.rule'

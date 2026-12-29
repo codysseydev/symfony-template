@@ -16,4 +16,15 @@ The same script and pin also copy the Kanon skill folders into `.claude/skills/`
 | --- | --- | --- |
 | {{PRODUCT_NAMESPACE}}/**, Framework/**, tools/** | .ai/rules/php-core.md | Every production PHP class, whatever the framework |
 | {{PRODUCT_NAMESPACE}}/** | .ai/rules/reliability.md | Batch imports, bulk jobs and other code that processes many independent records |
-| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony.md | Symfony controllers, services, Messenger message handlers, console commands |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-authorization.md | Voters, access checks, the current user, `config/packages/security.*` |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-console.md | Console commands, schedules, workers, message routing, retries, the failure transport |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-controllers.md | Symfony controllers and their route attributes |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-di.md | Services and their wiring, `config/services.*`, `config/packages/`, cache keys |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-domain.md | Entities, value objects, read models, domain services, domain exceptions |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-http-api.md | Route files, request and response DTOs, statuses, response shape, webhooks, rate limits, exceptions as responses |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-integrations.md | Gateways, HTTP clients, notifications, outside services |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-isolation.md | Module folders and namespaces, imports and associations between modules, application surfaces |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-messenger.md | Commands, queries, events, their handlers and listeners, the Messenger buses, the folder of a slice |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-performance.md | Doctrine queries, repositories, query handlers, reports, fetch modes |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-persistence.md | Repositories, Doctrine mapping, queries, migrations, ids |
+| {{PRODUCT_NAMESPACE}}/**, Framework/**, config/** | .ai/rules/symfony-testing.md | Tests, their factories and test doubles, and a change of behavior that ships without one |
