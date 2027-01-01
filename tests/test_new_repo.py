@@ -194,6 +194,12 @@ class NewRepoTest(unittest.TestCase):
         stripped = text.replace(SYNC_SOURCE_URL, "").replace(SYNC_CACHE_PATH, "")
         self.assertNotRegex(stripped, re.compile(r"codyssey", re.I))
 
+    def test_8c_product_carries_third_party_notices_and_no_license(self):
+        """The notices cover files that every product contains. The license of a product is its owner's choice."""
+        self.build()
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, "THIRD_PARTY_NOTICES.md")))
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "LICENSE")))
+
     def test_9_no_em_dash(self):
         self.build()
         # The text files (.ai, .claude, openspec, docs, CLAUDE.md, AGENTS.md) have their own author
@@ -277,7 +283,9 @@ class NewRepoTest(unittest.TestCase):
                 ".claude/skills/openspec-explore", ".claude/skills/openspec-propose", ".claude/skills/openspec-sync-specs",
                 "composer.lock",
                 # Generated. kanon-compile copies the rule classes of every stack, and the neon registers only this stack's.
-                "kanon-phpstan-rules.php"}
+                "kanon-phpstan-rules.php",
+                # A notice has to name the project its files come from.
+                "THIRD_PARTY_NOTICES.md"}
         synced = skill_paths(self.repo)
         for path, text in file_texts(self.repo):
             rel = os.path.relpath(path, self.repo)
