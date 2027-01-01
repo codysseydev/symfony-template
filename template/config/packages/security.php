@@ -18,12 +18,18 @@ return static function (ContainerConfigurator $container): void {
                 'pattern' => '^/(_profiler|_wdt|assets|build)/',
                 'security' => false,
             ],
-            // No authenticator and no access_control yet: every route is public
-            // until a product adds them.
+            // There is no authenticator yet, so every path under /api answers 401 except
+            // the public ones listed in access_control below. A product adds a login or
+            // lists the path as public.
             'main' => [
                 'lazy' => true,
                 'provider' => 'users_in_memory',
             ],
+        ],
+        // The first entry that matches a path wins, so the public paths come first.
+        'access_control' => [
+            ['path' => '^/api/health/status$', 'roles' => 'PUBLIC_ACCESS'],
+            ['path' => '^/api/', 'roles' => 'IS_AUTHENTICATED_FULLY'],
         ],
     ]);
 

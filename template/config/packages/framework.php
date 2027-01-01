@@ -31,7 +31,12 @@ return static function (ContainerConfigurator $container): void {
             'failure_transport' => 'failed',
             'transports' => [
                 // Messages routed here run in the `queue` container (messenger:consume async).
-                'async' => ['dsn' => '%env(MESSENGER_TRANSPORT_DSN)%'],
+                'async' => [
+                    'dsn' => '%env(MESSENGER_TRANSPORT_DSN)%',
+                    // Symfony's defaults, written out so a product sees where to change them.
+                    // delay is in milliseconds and grows by multiplier after each retry.
+                    'retry_strategy' => ['max_retries' => 3, 'delay' => 1000, 'multiplier' => 2],
+                ],
                 // Table messenger_messages, created by Framework/Migrations.
                 'failed' => ['dsn' => 'doctrine://default?queue_name=failed&auto_setup=0'],
             ],
