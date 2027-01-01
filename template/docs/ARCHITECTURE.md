@@ -11,7 +11,7 @@ The product's decisions, glossary, brief and event model live in the `{{PRODUCT_
   <Module>/          one bounded context per module
 Framework/           shared infrastructure: the Kernel, the buses, the schedule, the CORS origin env processor, the failure table migration, no product rules
 config/              bundle config and the glue that reads modules.php
-tests/Architecture/  architecture tests (module isolation, class shape, console command naming, exceptions, container access)
+tests/Architecture/  architecture tests (module isolation, class shape, console command naming, exceptions, container access, and the configuration rules in ConfigurationTest and RouteTest)
 tools/phpstan/       PHPStan extensions
 ```
 
@@ -32,6 +32,12 @@ A module has four fixed parts:
   Migrations/             this module's Doctrine migrations
   <Action>/               one folder per slice
 ```
+
+`config/routes.php` imports each module's route file with the prefix `/api`, so a `#[Route]` path does not repeat it: `#[Route('/health/status')]` answers at `/api/health/status`. `RouteTest` fails when a path repeats the prefix or a route lands outside it.
+
+## Access
+
+Every path under `/api` needs a login by default. `access_control` in `config/packages/security.php` lists the public paths first (`^/api/health/status$` with `PUBLIC_ACCESS`), and `^/api/` with `IS_AUTHENTICATED_FULLY` after them. The first match wins, so a new public path goes above `^/api/`. There is no authenticator yet, so a new endpoint answers 401 until the product adds a login or lists the path. `RouteTest` sends each POST, PUT, PATCH and DELETE route without a login and expects 401 or 403, except routes named in its `PUBLIC_ROUTES`.
 
 ## Slices
 
@@ -67,7 +73,7 @@ A listener that throws cannot undo the command, because the command has already 
 
 ## Failed messages
 
-A message on the `async` transport that fails is tried three more times, or not at all when the handler throws an `UnrecoverableMessageHandlingException`. If it still fails, it goes to the `failed` transport (`failure_transport` in `config/packages/framework.php`), which is the MySQL table `messenger_messages`. The table comes from `Framework/Migrations/`, not from Messenger's automatic setup, so run the migrations before the worker starts.
+A message on the `async` transport that fails is tried three more times (`retry_strategy` on `async` in `config/packages/framework.php` holds the number of retries and the delay), or not at all when the handler throws an `UnrecoverableMessageHandlingException`. If it still fails, it goes to the `failed` transport (`failure_transport` in `config/packages/framework.php`), which is the MySQL table `messenger_messages`. The table comes from `Framework/Migrations/`, not from Messenger's automatic setup, so run the migrations before the worker starts.
 
 ```
 php bin/console messenger:failed:show                             # list the failed messages with their ids
