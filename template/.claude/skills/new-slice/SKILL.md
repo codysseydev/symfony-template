@@ -101,6 +101,11 @@ autowired, autoconfigured service, and `<module>-routes.php` imports the
 - A listener declares `#[AsMessageHandler(bus: 'event.bus')]` and does one job. An
   event may have any number of listeners, or none. A listener that changes state
   dispatches a command through `CommandBus`; `event.bus` opens no transaction.
+- A `#[Route]` path is relative to `/api`, which `config/routes.php` sets for all
+  modules. Do not write `/api` in it. A new endpoint answers 401 until the product
+  has a login or its path gets a `PUBLIC_ACCESS` entry above `^/api/` in
+  `config/packages/security.php`. A POST, PUT, PATCH or DELETE route that is public
+  on purpose also goes into `PUBLIC_ROUTES` in `tests/Architecture/RouteTest.php`.
 - Product classes depend on `Framework\Bus\CommandBus`, `Framework\Bus\QueryBus` or
   `Framework\Bus\EventBus`, never on `MessageBusInterface` or the container.
 - An entity gets a repository interface and a `Doctrine<Entity>Repository` whose
@@ -130,7 +135,7 @@ final readonly class PlaceOrderController
 {
     public function __construct(private CommandBus $commandBus) {}
 
-    #[Route('/api/orders', name: 'orders.order.place', methods: ['POST'])]
+    #[Route('/orders', name: 'orders.order.place', methods: ['POST'])]
     public function __invoke(#[MapRequestPayload] PlaceOrderRequest $request): JsonResponse
     {
         $this->commandBus->dispatch(new PlaceOrderCommand($request->customerId));
