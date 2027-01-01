@@ -1,11 +1,9 @@
+# Text files are stored and checked out with LF on every system.
 * text=auto eol=lf
 
-*.blade.php diff=html
-*.css diff=css
-*.html diff=html
-*.md diff=markdown
+# Diff hunks show the PHP function or the Markdown heading they are in.
 *.php diff=php
+*.md diff=markdown
 
+# Left out of archives made with `git archive`.
 /.github export-ignore
-CHANGELOG.md export-ignore
-.styleci.yml export-ignore

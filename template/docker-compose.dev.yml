@@ -1,107 +1,114 @@
+# The local development stack, merged on top of docker-compose.yml. `spin up` does that.
+# Without Spin:
+#   export SPIN_USER_ID=$(id -u) SPIN_GROUP_ID=$(id -g)
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 services:
   traefik:
     ports:
+      # The only port that other machines can reach.
       - "8000:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./.infrastructure/conf/traefik/dev/traefik.yml:/traefik.yml:ro
     networks:
       {{PRODUCT_SLUG}}:
         aliases:
           - {{PRODUCT_SLUG}}.test
-    volumes:
-      # Read-only, so Traefik can listen to container events.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ./.infrastructure/conf/traefik/dev/traefik.yml:/traefik.yml:ro
 
   php:
     build:
+      context: .
       target: development
       args:
         USER_ID: ${SPIN_USER_ID}
         GROUP_ID: ${SPIN_GROUP_ID}
     volumes:
-      - .:/var/www/html/
-    networks:
-      - {{PRODUCT_SLUG}}
+      - .:/var/www/html
     depends_on:
       traefik:
         condition: service_started
       mysql:
         condition: service_healthy
     labels:
-      # Read by this product's Traefik, which only sees containers with its own
-      # product.slug (see providers.docker.constraints in traefik.yml).
+      # Traefik in this stack reads only containers that carry this product's slug.
       - "product.slug={{PRODUCT_SLUG}}"
       - "traefik.enable=true"
-      # Router and service names carry the slug, so two products on one Docker
-      # daemon never share a name.
+      # The slug is in every name, so two products on one Docker daemon do not clash.
       - "traefik.http.routers.symfony-{{PRODUCT_SLUG}}.rule=Host(`{{PRODUCT_SLUG}}.test`) || Host(`localhost`)"
       - "traefik.http.routers.symfony-{{PRODUCT_SLUG}}.entrypoints=web"
       - "traefik.http.routers.symfony-{{PRODUCT_SLUG}}.service=symfony-{{PRODUCT_SLUG}}"
       - "traefik.http.services.symfony-{{PRODUCT_SLUG}}.loadbalancer.server.port=8080"
       - "traefik.http.services.symfony-{{PRODUCT_SLUG}}.loadbalancer.server.scheme=http"
+    networks:
+      - {{PRODUCT_SLUG}}
 
+  # Handles the messages on the async transport, which is a Redis stream.
+  queue:
+    build:
+      context: .
+      target: development-cli
+    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "-vv"]
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - {{PRODUCT_SLUG}}
+
+  # Runs the schedule in Framework/Scheduler/MainSchedule.php.
+  scheduler:
+    build:
+      context: .
+      target: development-cli
+    command: ["php", "bin/console", "messenger:consume", "scheduler_default", "-vv"]
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - {{PRODUCT_SLUG}}
+
+  # Catches every mail the app sends to port 1025. Read them at http://localhost:8025.
   mailpit:
     image: axllent/mailpit:v1.35
-    networks:
-      - {{PRODUCT_SLUG}}
     ports:
       - "127.0.0.1:8025:8025"
-
-  mysql:
     networks:
       - {{PRODUCT_SLUG}}
-    volumes:
-      - mysql_data:/var/lib/mysql
+
+  mysql:
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
       MYSQL_DATABASE: ${DB_DATABASE:-{{PRODUCT_SLUG}}}
     ports:
       - "127.0.0.1:${FORWARD_DB_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
     healthcheck:
-      # 127.0.0.1, not localhost: on its first start MySQL runs a temporary server that answers on
-      # the socket only. Over the socket it looks healthy, then it stops and connections are refused.
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$$MYSQL_ROOT_PASSWORD"]
+      # The first start runs a temporary server that answers on the socket only. Asking
+      # over TCP (127.0.0.1, not localhost) waits for the real one.
+      test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --user=root --password=\"$$MYSQL_ROOT_PASSWORD\""]
+      start_period: 120s
       interval: 5s
       timeout: 5s
-      retries: 30
+      retries: 6
+    networks:
+      - {{PRODUCT_SLUG}}
 
   redis:
-    command: "redis-server --appendonly yes"
-    volumes:
-      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "127.0.0.1:${FORWARD_REDIS_PORT:-6379}:6379"
-    networks:
-      - {{PRODUCT_SLUG}}
-
-  # Consumes the async Messenger transport on Redis.
-  queue:
-    build:
-      target: development-cli
     volumes:
-      - .:/var/www/html/
+      - redis_data:/data
     networks:
       - {{PRODUCT_SLUG}}
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    command: "php bin/console messenger:consume async --time-limit=3600 -vv"
-
-  # Runs the schedule in Framework/Scheduler/MainSchedule.php (transport scheduler_default).
-  scheduler:
-    build:
-      target: development-cli
-    volumes:
-      - .:/var/www/html/
-    networks:
-      - {{PRODUCT_SLUG}}
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    command: "php bin/console messenger:consume scheduler_default -vv"
 
 networks:
   {{PRODUCT_SLUG}}:
